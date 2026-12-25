@@ -315,11 +315,10 @@ export class Game {
           if (this.terrain[i] === T.WATER) { this.bioT[i] = -1; continue; }
           const n = fbm(x * 0.023, y * 0.023, this.seed + 11, 4);
           const m2 = fbm(x * 0.052 + 30, y * 0.052, this.seed + 17, 3);
-          let b3 = 2.05 + (n - 0.5) * 7.4 + (m2 - 0.5) * 1.2;   // big regions, medium wobble
+          let b3 = 2.15 + (n - 0.5) * 8.8 + (m2 - 0.5) * 1.2;   // big regions, medium wobble
           const d = this.waterDist[i];
-          // green fringe: none on the wet sand itself, full two to four tiles back
-          const dg = clamp((d - 1) / 2, 0, 1) * clamp((9 - d) / 4, 0, 1);
-          this.bioG[i] = dg * 0.72;
+          // wet sand: strongest on the first land tiles, gone by the fourth
+          this.bioG[i] = clamp((4 - d) / 3.2, 0, 1) * 0.85;
           const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
           if (edge < 22) b3 += (1 - edge / 22) * 1.3;         // rocky desert in the far corners
           this.bioT[i] = clamp(b3, 0, 5);

@@ -202,9 +202,9 @@ export class Renderer {
       const ov = this._ov, og = ov.getContext('2d');
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
-      const stops = [[243, 228, 195], [226, 197, 148], [205, 169, 117],
-                     [178, 158, 130], [143, 118, 90], [151, 97, 59]];
-      const GREEN = [130, 145, 92];
+      const stops = [[248, 234, 199], [228, 199, 148], [203, 165, 112],
+                     [170, 150, 122], [132, 107, 80], [143, 88, 52]];
+      const WET = [130, 104, 70];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
         x = x < 0 ? 0 : x >= W ? W - 1 : x;
@@ -233,20 +233,20 @@ export class Renderer {
           const gv = Math.max(0, Math.min(1,
             (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
             (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
-          const t = Math.max(0, Math.min(1, bt / 5)) * (stops.length - 1);
+          const t = Math.max(0, Math.min(1, bt / 4.6)) * (stops.length - 1);
           const i0 = Math.min(stops.length - 1, Math.floor(t)), i1 = Math.min(stops.length - 1, i0 + 1);
           const f2 = t - i0, c0 = stops[i0], c1 = stops[i1];
           const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
-          od[o] = r0 + (GREEN[0] - r0) * gv;
-          od[o + 1] = g0 + (GREEN[1] - g0) * gv;
-          od[o + 2] = b0 + (GREEN[2] - b0) * gv;
+          od[o] = r0 + (WET[0] - r0) * gv;
+          od[o + 1] = g0 + (WET[1] - g0) * gv;
+          od[o + 2] = b0 + (WET[2] - b0) * gv;
           od[o + 3] = Math.round(255 * Math.min(1, m));
         }
       }
       og.putImageData(oimg, 0, 0);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = true;
-      g.globalAlpha = 0.82;
+      g.globalAlpha = 0.88;
       g.drawImage(ov, 0, 0, ow, oh, 0, 0, ow * OS, oh * OS);
       g.globalAlpha = 1;
     }
@@ -274,16 +274,6 @@ export class Renderer {
           g.save(); diamondPath(p.x, p.y);
           g.fillStyle = '#8f8878'; g.fill(); g.restore();
         }
-        // tone variation: one smooth field only. A per-tile random term printed a
-        // diamond lattice once the biome tint flattened the ground underneath it.
-        const macro = fbm(x * 0.045, y * 0.045, 3, 3) - 0.5;
-        const amt = Math.abs(macro) * 0.42;
-        if (amt > 0.02) {
-          g.save(); diamondPath(p.x, p.y);
-          g.globalAlpha = Math.min(0.20, amt);
-          g.fillStyle = macro > 0 ? '#f0dcb0' : '#4a3c22';
-          g.fill(); g.restore();
-        }
       }
     }
 
@@ -306,10 +296,7 @@ export class Renderer {
         if (!nearWater) continue;
         const p = isoToScreen(x + 0.5, y + 0.5);
         // wet sand: a darker, cooler band right where the land meets the water
-        g.save(); diamondPath(p.x, p.y);
-        g.globalAlpha = 0.46; g.fillStyle = '#7a6240';
-        g.fill(); g.restore();
-        blob(p.x, p.y, 24, 'rgba(150,124,84,.60)', 0.5);
+        blob(p.x, p.y, 26, 'rgba(126,100,66,.55)', 0.34);
       }
     }
     // ---- ground variety: dunes, gravel, cracks and old cart tracks ----
