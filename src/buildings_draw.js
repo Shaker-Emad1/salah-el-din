@@ -659,55 +659,97 @@ export function drawBuilding(ctx, b, time, opt = {}) {
   }
 
   if (t === 'pitchditch') {
-    // a trench, not a building: an earth rim, a dark pit wall, then the tar
+    // a hole dug in the ground, not a tile: an irregular lip, an inner shadow,
+    // and tar that catches the light
     const burning = (b.burning || 0) > 0;
     const spent = !!b.spent && !burning;
-    const wT = s * 0.98;
-    diamond(ctx, cx, cy, wT, wT);
-    ctx.fillStyle = '#8d7346'; ctx.fill();
-    if (Assets.pat && Assets.pat.stone) {
-      ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = Assets.pat.stone;
-      diamond(ctx, cx, cy, wT, wT); ctx.fill(); ctx.restore();
-    }
-    diamond(ctx, cx, cy, wT, wT);
-    ctx.strokeStyle = 'rgba(58,42,20,.55)'; ctx.lineWidth = 1; ctx.stroke();
-    // the pit wall inside the rim, darker at the back
-    const wall = ctx.createLinearGradient(cx, cy - 10, cx, cy + 12);
-    wall.addColorStop(0, '#1e1814'); wall.addColorStop(0.55, '#332a22'); wall.addColorStop(1, '#4a3a2c');
-    diamond(ctx, cx, cy + 1, wT * 0.88, wT * 0.88);
-    ctx.fillStyle = wall; ctx.fill();
-    // the tar
-    const py = cy + 2.5;
-    diamond(ctx, cx, py, wT * 0.70, wT * 0.70);
-    const grd = ctx.createLinearGradient(cx, py - 11, cx, py + 11);
-    if (spent) { grd.addColorStop(0, '#302823'); grd.addColorStop(1, '#100d0b'); }
-    else { grd.addColorStop(0, '#3d3128'); grd.addColorStop(0.5, '#0b0908'); grd.addColorStop(1, '#221a15'); }
-    ctx.fillStyle = grd; ctx.fill();
-    diamond(ctx, cx, py, wT * 0.70, wT * 0.70);
-    ctx.strokeStyle = 'rgba(14,10,8,.75)'; ctx.lineWidth = 1.3; ctx.stroke();
-    // lip light on the front edge of the dug rim
+    const j = ((b.id || 1) % 7) * 0.9;              // each ditch is dug a little differently
+    const blob = (k, dy) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - 26 * k, cy + dy);
+      ctx.quadraticCurveTo(cx - 21 * k, cy - (8 + Math.sin(j) * 1.6) * k + dy, cx - 5 * k, cy - 11 * k + dy);
+      ctx.quadraticCurveTo(cx + 11 * k, cy - (12 + Math.cos(j) * 1.4) * k + dy, cx + 21 * k, cy - 4 * k + dy);
+      ctx.quadraticCurveTo(cx + 27 * k, cy + 3 * k + dy, cx + 14 * k, cy + 9 * k + dy);
+      ctx.quadraticCurveTo(cx - 2 * k, cy + (13 + Math.sin(j * 1.7) * 1.2) * k + dy, cx - 14 * k, cy + 8 * k + dy);
+      ctx.quadraticCurveTo(cx - 24 * k, cy + 6 * k + dy, cx - 26 * k, cy + dy);
+      ctx.closePath();
+    };
+    // the earth thrown up round the lip, soft-edged so it melts into the sand
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,238,200,.22)'; ctx.lineWidth = 1.4;
-    const hw = (wT + wT) * HW / 2, hh = (wT + wT) * HH / 2;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#96794a';
+    blob(1.16, 0.5); ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#7d6238';
+    blob(1.06, 1.2); ctx.fill();
+    ctx.restore();
+    // the hole itself: dark at the back wall, tar at the bottom
+    const wall = ctx.createLinearGradient(cx, cy - 11, cx, cy + 9);
+    wall.addColorStop(0, '#201812'); wall.addColorStop(0.55, '#3a2c22'); wall.addColorStop(1, '#584231');
+    ctx.fillStyle = wall;
+    blob(0.98, 0.6); ctx.fill();
+    // tar
+    const tar = ctx.createLinearGradient(cx, cy - 7, cx, cy + 8);
+    if (spent) { tar.addColorStop(0, '#2c2320'); tar.addColorStop(1, '#0d0b0a'); }
+    else { tar.addColorStop(0, '#241b16'); tar.addColorStop(0.45, '#070605'); tar.addColorStop(1, '#1b1410'); }
+    ctx.fillStyle = tar;
+    blob(0.84, 1.6); ctx.fill();
+    // inner shadow just under the back lip, so the pit reads as sunken
+    ctx.save();
+    blob(0.84, 1.6); ctx.clip();
+    const sh = ctx.createLinearGradient(cx, cy - 8, cx, cy + 3);
+    sh.addColorStop(0, 'rgba(0,0,0,.72)');
+    sh.addColorStop(0.55, 'rgba(0,0,0,.22)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(cx - 30, cy - 12, 60, 26);
+    // and a lit edge along the far side of the tar, where the sky reflects
+    ctx.strokeStyle = 'rgba(226,214,200,.18)'; ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(cx - hw / 2, cy); ctx.lineTo(cx, cy + hh / 2); ctx.lineTo(cx + hw / 2, cy);
+    ctx.moveTo(cx - 18, cy - 1); ctx.quadraticCurveTo(cx - 4, cy - 7, cx + 12, cy - 3);
     ctx.stroke();
     ctx.restore();
     if (!spent) {
-      // soft tar still catches the light
+      // glossy sheen: the tar is still wet and mirrors the sky
       ctx.save();
-      ctx.globalAlpha = 0.18 + Math.sin(time * 1.4) * 0.06;
-      ctx.fillStyle = '#d2c8c4';
-      ctx.beginPath(); ctx.ellipse(cx - 7, py - 4, 12, 4, -0.12, 0, 6.3); ctx.fill();
+      blob(0.84, 1.6); ctx.clip();
+      ctx.globalAlpha = 0.26 + Math.sin(time * 1.3 + j) * 0.05;
+      const gloss = ctx.createLinearGradient(cx - 16, cy - 2, cx + 10, cy + 6);
+      gloss.addColorStop(0, 'rgba(226,232,238,.75)');
+      gloss.addColorStop(1, 'rgba(226,232,238,0)');
+      ctx.fillStyle = gloss;
+      ctx.beginPath(); ctx.ellipse(cx - 5, cy + 1, 13, 3.4, -0.08, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = '#e8eef4';
+      ctx.beginPath(); ctx.ellipse(cx + 8, cy + 4, 7, 2.2, 0.06, 0, 6.3); ctx.fill();
       ctx.restore();
     } else {
-      ctx.save(); ctx.strokeStyle = 'rgba(128,112,96,.35)'; ctx.lineWidth = 1;
+      // dried out: a matte, cracked crust
+      ctx.save();
+      blob(0.84, 1.6); ctx.clip();
+      ctx.strokeStyle = 'rgba(126,110,94,.35)'; ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(cx - 12, py - 2); ctx.lineTo(cx - 3, py + 2); ctx.lineTo(cx + 6, py - 3); ctx.lineTo(cx + 14, py + 1);
-      ctx.stroke(); ctx.restore();
+      ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 4, cy + 3); ctx.lineTo(cx + 5, cy - 1); ctx.lineTo(cx + 15, cy + 3);
+      ctx.stroke();
+      ctx.restore();
     }
     if (burning) {
-      drawFlames(ctx, cx, py + 1, time, { scale: 1.0, spread: 1.35, tongues: 7 });
+      // the tar is boiling, not just burning on top of a tile
+      ctx.save();
+      blob(0.84, 1.6); ctx.clip();
+      for (let i = 0; i < 5; i++) {
+        const bt = Math.sin(time * 3.1 + i * 1.9) * 0.5 + 0.5;
+        const bx2 = cx - 16 + i * 8;
+        const by2 = cy + 1 + Math.sin(i * 2.3) * 2.5;
+        const rg = ctx.createRadialGradient(bx2, by2, 0.5, bx2, by2, 4.4 + bt * 1.6);
+        rg.addColorStop(0, 'rgba(255,214,120,.95)');
+        rg.addColorStop(0.5, 'rgba(226,104,30,.7)');
+        rg.addColorStop(1, 'rgba(180,60,20,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(bx2, by2, 4.4 + bt * 1.6, 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+      drawFlames(ctx, cx, cy + 3, time, { scale: 1.0, spread: 1.3, tongues: 7 });
     }
   }
 
