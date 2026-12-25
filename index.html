@@ -125,9 +125,24 @@
   <div id="settings" class="gone">
     <div class="set-card">
       <h2>الإعدادات</h2>
-      <div class="set-row"><span>الصوت</span><button class="sw on" id="sw-sound" aria-label="الصوت"><i></i></button></div>
-      <div class="set-row"><span>الموسيقى والأجواء</span><button class="sw on" id="sw-music" aria-label="الموسيقى"><i></i></button></div>
-      <div class="set-row"><span>الجودة</span>
+      <div class="set-div"></div>
+      <div class="set-row">
+        <span class="lab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z"/><path d="M15.6 8.8a4.6 4.6 0 0 1 0 6.4"/><path d="M18.2 6.2a8.2 8.2 0 0 1 0 11.6"/>
+          </svg>الصوت</span>
+        <button class="sw on" id="sw-sound" aria-label="الصوت"><i></i></button></div>
+      <div class="set-row">
+        <span class="lab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7" cy="17" r="2.6"/><circle cx="18" cy="15" r="2.6"/><path d="M9.6 17V7.4l11 -1.8V15"/>
+          </svg>الموسيقى والأجواء</span>
+        <button class="sw on" id="sw-music" aria-label="الموسيقى"><i></i></button></div>
+      <div class="set-row">
+        <span class="lab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>
+          </svg>الجودة</span>
         <div class="seg" id="seg-quality">
           <button data-q="low">منخفضة</button><button data-q="mid" class="on">متوسطة</button><button data-q="high">عالية</button>
         </div>
