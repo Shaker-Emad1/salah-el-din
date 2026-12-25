@@ -147,9 +147,9 @@ export class Renderer {
         const t = game.terrain[i];
         const p = isoToScreen(x + 0.5, y + 0.5);
         const v = game.variant[i];
-        if (t === T.GRASS) blob(p.x, p.y, 20 + v * 14, 'rgba(104,112,62,.34)', 0.30);
-        else if (t === T.DIRT) blob(p.x, p.y, 24 + v * 16, 'rgba(158,118,66,.5)', 0.45);
-        else if (t === T.SAND) blob(p.x, p.y, 26 + v * 14, 'rgba(222,204,158,.5)', 0.42);
+        if (t === T.GRASS) blob(p.x, p.y, 46 + v * 26, 'rgba(104,112,62,.30)', 0.13);
+        else if (t === T.DIRT) blob(p.x, p.y, 40 + v * 22, 'rgba(158,118,66,.5)', 0.26);
+        else if (t === T.SAND) blob(p.x, p.y, 42 + v * 22, 'rgba(222,204,158,.5)', 0.24);
       }
     }
     // shoreline

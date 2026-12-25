@@ -131,10 +131,15 @@ export class Game {
 
     // keep river away from both base areas
     const clearBase = (bx, by, r) => {
-      for (let y = by - r; y <= by + r; y++) for (let x = bx - r; x <= bx + r; x++) {
+      for (let y = by - r - 3; y <= by + r + 3; y++) for (let x = bx - r - 3; x <= bx + r + 3; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const i = y * W + x;
-        if (this.terrain[i] === T.WATER || this.terrain[i] === T.SAND) this.terrain[i] = T.GRASS;
+        if (this.terrain[i] !== T.WATER && this.terrain[i] !== T.SAND) continue;
+        // ragged edge: a square clearing reads as a painted rectangle on the ground
+        const d = Math.hypot(x - bx, y - by);
+        const edge = r * (0.72 + 0.42 * fbm(x * 0.31, y * 0.31, 17, 3));
+        if (d > edge) continue;
+        this.terrain[i] = T.GRASS;
       }
     };
     clearBase(9, 45, 9); clearBase(45, 9, 9);

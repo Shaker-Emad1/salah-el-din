@@ -6,9 +6,20 @@ import { fmt, clamp, isoToScreen } from './util.js';
 import { drawBuilding } from './buildings_draw.js';
 import { Art, buildingSpriteName } from './artsprites.js';
 
+const SVG_ECO = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M12 22V9" stroke="currentColor" stroke-width="1.6" fill="none"/>
+  <path d="M12 9c-4 0-6 2.4-6 5.2 3.6.6 6-1.6 6-5.2z" fill="currentColor"/>
+  <path d="M12 9c4 0 6 2.4 6 5.2-3.6.6-6-1.6-6-5.2z" fill="currentColor" opacity=".8"/>
+  <path d="M12 4c-2.6 0-4 1.7-4 3.6 2.4.4 4-1.1 4-3.6z" fill="currentColor" opacity=".9"/>
+  <path d="M12 4c2.6 0 4 1.7 4 3.6-2.4.4-4-1.1-4-3.6z" fill="currentColor" opacity=".7"/></svg>`;
+const SVG_MIL = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M4 3l4.5 1.6L19 15.1l-3.9 3.9L4.6 8.5 3 4z" fill="currentColor"/>
+  <path d="M20 3l-4.5 1.6L5 15.1l3.9 3.9L19.4 8.5 21 4z" fill="currentColor" opacity=".72"/>
+  <path d="M3 21l4-1.2-2.8-2.8z" fill="currentColor" opacity=".85"/>
+  <path d="M21 21l-4-1.2 2.8-2.8z" fill="currentColor" opacity=".85"/></svg>`;
 const TABS = [
-  { id: 'eco', label: 'اقتصاد', icon: '🌾' },
-  { id: 'mil', label: 'جيش', icon: '⚔️' }
+  { id: 'eco', label: 'اقتصاد', icon: SVG_ECO },
+  { id: 'mil', label: 'جيش', icon: SVG_MIL }
 ];
 const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', barracks: '6', tower: '7', wall: '8', gate: '9' };
 
@@ -50,7 +61,7 @@ export class UI {
     for (const t of TABS) {
       const b = document.createElement('button');
       b.className = 'tab' + (t.id === this.tab ? ' on' : '');
-      b.innerHTML = `<span class="ti">${t.icon}</span><span>${t.label}</span>`;
+      b.innerHTML = `<span class="ti">${t.icon}</span><span class="tl">${t.label}</span>`;
       b.onclick = () => this.setTab(t.id);
       this.el.tabs.appendChild(b);
     }
