@@ -188,69 +188,6 @@ export class Renderer {
       g.fillRect(0, 0, c.width, c.height);
     }
 
-    // ---- land biomes: the field is sampled in tile space for every overlay
-    // pixel, then scaled up axis-aligned. Drawing the field image through the
-    // iso skew made the image resampler print a diamond lattice on the ground. ----
-    const bf = this.bioField();
-    if (bf) {
-      const OS = 8;                                  // device px per overlay sample
-      const ow = Math.max(1, Math.round(c.width / OS)), oh = Math.max(1, Math.round(c.height / OS));
-      if (!this._ov || this._ov.width < ow || this._ov.height < oh) {
-        this._ov = document.createElement('canvas');
-        this._ov.width = Math.max(ow, 512); this._ov.height = Math.max(oh, 512);
-      }
-      const ov = this._ov, og = ov.getContext('2d');
-      const oimg = og.createImageData(ow, oh);
-      const od = oimg.data;
-      const stops = [[252, 238, 206], [231, 203, 153], [199, 161, 107],
-                     [158, 138, 110], [117, 95, 71], [90, 72, 54]];
-      const WET = [130, 104, 70];
-      const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
-      const at = (A, x, y) => {
-        x = x < 0 ? 0 : x >= W ? W - 1 : x;
-        y = y < 0 ? 0 : y >= H ? H - 1 : y;
-        return A[y * W + x];
-      };
-      // sample on a world-anchored grid, so neighbouring chunks read the same
-      // field values and their overlays cannot step against each other
-      const GS = OS / S;
-      for (let py = 0; py < oh; py++) {
-        const wy0 = ((py + 0.5) * OS) / S - offY;
-        const wy = Math.floor(wy0 / GS) * GS + GS * 0.5;
-        for (let px = 0; px < ow; px++) {
-          const wx0 = ((px + 0.5) * OS) / S - offX;
-          const wx = Math.floor(wx0 / GS) * GS + GS * 0.5;
-          const tx = (wx / HW + wy / HH) / 2 - 0.5;
-          const ty = (wy / HH - wx / HW) / 2 - 0.5;
-          const x0 = Math.floor(tx), y0 = Math.floor(ty);
-          const fx = tx - x0, fy = ty - y0;
-          const o = (py * ow + px) * 4;
-          const m = (at(LAND, x0, y0) * (1 - fx) + at(LAND, x0 + 1, y0) * fx) * (1 - fy) +
-                    (at(LAND, x0, y0 + 1) * (1 - fx) + at(LAND, x0 + 1, y0 + 1) * fx) * fy;
-          if (m <= 0.004) { od[o + 3] = 0; continue; }
-          const bt = (at(F, x0, y0) * (1 - fx) + at(F, x0 + 1, y0) * fx) * (1 - fy) +
-                     (at(F, x0, y0 + 1) * (1 - fx) + at(F, x0 + 1, y0 + 1) * fx) * fy;
-          const gv = Math.max(0, Math.min(1,
-            (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
-            (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
-          const t = Math.max(0, Math.min(1, bt / 3.6)) * (stops.length - 1);
-          const i0 = Math.min(stops.length - 1, Math.floor(t)), i1 = Math.min(stops.length - 1, i0 + 1);
-          const f2 = t - i0, c0 = stops[i0], c1 = stops[i1];
-          const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
-          od[o] = r0 + (WET[0] - r0) * gv;
-          od[o + 1] = g0 + (WET[1] - g0) * gv;
-          od[o + 2] = b0 + (WET[2] - b0) * gv;
-          od[o + 3] = Math.round(255 * Math.min(1, m));
-        }
-      }
-      og.putImageData(oimg, 0, 0);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.imageSmoothingEnabled = true;
-      g.globalAlpha = 0.88;
-      g.drawImage(ov, 0, 0, ow, oh, 0, 0, c.width, c.height);
-      g.globalAlpha = 1;
-    }
-
     // ---- tiles: water, rock base and per-tile tint ----
     g.setTransform(S, 0, 0, S, offX * S, offY * S);
     const diamondPath = (px, py) => {
@@ -438,6 +375,102 @@ export class Renderer {
     return this._wOutline;
   }
 
+  // One continuous screen-space biome field, drawn over the baked terrain chunks.
+  // Baking it per chunk made chunk-shaped tone steps, because each chunk was
+  // minified with its own sampling phase. Screen space has no chunk borders at all.
+  // dirt roads between the kingdoms, stroked as one smooth polyline in world
+  // space so the edges are clean instead of a tile staircase
+  drawRoads(ctx) {
+    const game = this.game;
+    if (!game.roads || !game.roads.length) return;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const pass of [{ w: 40, c: 'rgba(178,146,102,.30)' }, { w: 22, c: 'rgba(146,114,76,.34)' },
+                        { w: 7, c: 'rgba(176,148,104,.26)' }]) {
+      ctx.strokeStyle = pass.c; ctx.lineWidth = pass.w;
+      for (const pts of game.roads) {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const p = isoToScreen(pts[i][0], pts[i][1]);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawBiome(ctx) {
+    const bf = this.bioField();
+    if (!bf) return;
+    const z = this.cam.zoom * this.dpr;
+    const cw = this.canvas.width, chh = this.canvas.height;
+    const OSD = 6;                                  // device px per sample
+    const ow = Math.max(1, Math.ceil(cw / OSD)), oh = Math.max(1, Math.ceil(chh / OSD));
+    const key = this.cam.x.toFixed(1) + ',' + this.cam.y.toFixed(1) + ',' + z + ',' + cw + ',' + chh;
+    if (this._bioKey !== key || !this._bioOv) {
+      if (!this._bioOv || this._bioOv.width < ow || this._bioOv.height < oh) {
+        this._bioOv = document.createElement('canvas');
+        this._bioOv.width = Math.max(ow, 512); this._bioOv.height = Math.max(oh, 512);
+      }
+      const og = this._bioOv.getContext('2d');
+      const oimg = og.createImageData(ow, oh);
+      const od = oimg.data;
+      // four real regions with a crisp but noisy border, not a soft wash
+      const bands = [[247, 233, 199], [216, 181, 128], [163, 143, 116], [104, 86, 66]];
+      const WET = [130, 104, 70];
+      const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
+      const at = (A, x, y) => {
+        x = x < 0 ? 0 : x >= W ? W - 1 : x;
+        y = y < 0 ? 0 : y >= H ? H - 1 : y;
+        return A[y * W + x];
+      };
+      const camX = this.cam.x, camY = this.cam.y;
+      for (let py = 0; py < oh; py++) {
+        const sy = (py + 0.5) * OSD;
+        const wy = (sy - chh / 2) / z + camY;
+        for (let px = 0; px < ow; px++) {
+          const sx = (px + 0.5) * OSD;
+          const wx = (sx - cw / 2) / z + camX;
+          const tx = (wx / HW + wy / HH) / 2 - 0.5;
+          const ty = (wy / HH - wx / HW) / 2 - 0.5;
+          const x0 = Math.floor(tx), y0 = Math.floor(ty);
+          const fx = tx - x0, fy = ty - y0;
+          const o = (py * ow + px) * 4;
+          const m = (at(LAND, x0, y0) * (1 - fx) + at(LAND, x0 + 1, y0) * fx) * (1 - fy) +
+                    (at(LAND, x0, y0 + 1) * (1 - fx) + at(LAND, x0 + 1, y0 + 1) * fx) * fy;
+          if (m <= 0.004) { od[o + 3] = 0; continue; }
+          const bt = (at(F, x0, y0) * (1 - fx) + at(F, x0 + 1, y0) * fx) * (1 - fy) +
+                     (at(F, x0, y0 + 1) * (1 - fx) + at(F, x0 + 1, y0 + 1) * fx) * fy;
+          const gv = Math.max(0, Math.min(1,
+            (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
+            (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
+          const NB = bands.length - 1;
+          const q = Math.max(0, Math.min(1, bt / 3.6)) * NB;
+          const k = Math.min(NB - 1, Math.floor(q));
+          const fr = q - k;
+          const e2 = 0.12;                       // border softness inside one band
+          const f2 = Math.max(0, Math.min(1, (fr - (1 - e2)) / e2));
+          const c0 = bands[k], c1 = bands[k + 1];
+          const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
+          od[o] = r0 + (WET[0] - r0) * gv;
+          od[o + 1] = g0 + (WET[1] - g0) * gv;
+          od[o + 2] = b0 + (WET[2] - b0) * gv;
+          od[o + 3] = Math.round(255 * Math.min(1, m));
+        }
+      }
+      og.putImageData(oimg, 0, 0);
+      this._bioKey = key;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.88;
+    ctx.drawImage(this._bioOv, 0, 0, ow, oh, 0, 0, ow * OSD, oh * OSD);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   drawTerrain(ctx) {
     const game = this.game;
     const tv = game.terrainVersion || 0;
@@ -476,6 +509,8 @@ export class Renderer {
         }
       }
     }
+    this.drawBiome(ctx);
+    this.drawRoads(ctx);
     this.drawWater(ctx);
   }
 

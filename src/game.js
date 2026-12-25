@@ -365,12 +365,15 @@ export class Game {
 
     // ---- dirt roads between the kingdoms, so travel has a shape ----
     {
+      this.roads = [];
       const link = (ax, ay, bx, by) => {
         const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 1.5);
+        const pts = [];
         for (let s2 = 0; s2 <= steps; s2++) {
           const t = s2 / steps;
-          const px = Math.round(ax + (bx - ax) * t + Math.sin(t * 9 + ax) * 2.4);
-          const py = Math.round(ay + (by - ay) * t + Math.cos(t * 7 + by) * 2.4);
+          const px = ax + (bx - ax) * t + Math.sin(t * 9 + ax) * 2.4;
+          const py = ay + (by - ay) * t + Math.cos(t * 7 + by) * 2.4;
+          pts.push([px + 0.5, py + 0.5]);
           for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const x = px + dx, y = py + dy;
             if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
@@ -379,6 +382,7 @@ export class Game {
             this.terrain[i] = T.DIRT;
           }
         }
+        this.roads.push(pts);
       };
       const hub = [this.bases[0][0] + 4, this.bases[0][1] + 4];
       for (let k = 1; k < this.bases.length; k++) {
@@ -388,9 +392,14 @@ export class Game {
 
     // ---- rocky hills in the far corners and a couple of oases ----
     {
-      for (const [hx, hy] of [[9, 9], [W - 10, 9], [9, H - 10], [W - 10, H - 10], [W - 12, Math.round(H * 0.5)]]) {
-        for (let k = 0; k < 120; k++) {
-          const a = rng.next() * 6.28, r = Math.pow(rng.next(), 0.55) * 10;
+      const ridges = [[9, 9], [W - 10, 9], [9, H - 10], [W - 10, H - 10], [W - 12, Math.round(H * 0.5)]];
+      for (let k = 0; k < 6; k++) {
+        ridges.push([Math.round(W * (0.18 + k * 0.13)), 8 + Math.round(rng.next() * 5)]);
+        ridges.push([W - 9 - Math.round(rng.next() * 5), Math.round(H * (0.16 + k * 0.13))]);
+      }
+      for (const [hx, hy] of ridges) {
+        for (let k = 0; k < 150; k++) {
+          const a = rng.next() * 6.28, r = Math.pow(rng.next(), 0.5) * 12;
           const x = Math.round(hx + Math.cos(a) * r), y = Math.round(hy + Math.sin(a) * r);
           if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
           const i = y * W + x;
