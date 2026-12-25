@@ -351,17 +351,17 @@ export function drawBuilding(ctx, b, time, opt = {}) {
     }
     case 'mill': {
       // squat tower, a steep thatch cone and four sails turning in the wind
-      isoBox(ctx, cx, cy, s * 0.58, s * 0.58, H, { left: '#b8a684', right: '#d3c1a0', top: '#ddcbab', rows: 7, tileW: 12 });
+      isoBox(ctx, cx, cy, s * 0.58, s * 0.58, H, { left: '#9c8560', right: '#bda57e', top: '#c9b189', rows: 7, tileW: 12 });
       const gw = (s * 0.58 * 2) * HW * 1.16, gh = (s * 0.58 * 2) * HH * 1.16;
       ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(cx - gw / 2, cy - H * 0.62); ctx.lineTo(cx, cy - H * 0.62 + gh / 2);
       ctx.lineTo(cx + gw / 2, cy - H * 0.62); ctx.stroke();
       const apexY = cy - H - 22;
-      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H + gh / 2 * 0.92], [cx, apexY]], '#9c7844');
-      poly(ctx, [[cx, cy - H + gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#7d5c31');
-      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H - gh / 2 * 0.92], [cx, apexY]], '#a8834c');
-      poly(ctx, [[cx, cy - H - gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#8f6c3a');
+      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H + gh / 2 * 0.92], [cx, apexY]], '#a8863c');
+      poly(ctx, [[cx, cy - H + gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#8a6c2c');
+      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H - gh / 2 * 0.92], [cx, apexY]], '#b8944a');
+      poly(ctx, [[cx, cy - H - gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#9c7a36');
       ctx.strokeStyle = 'rgba(58,38,16,.32)'; ctx.lineWidth = 1;
       for (let i = 1; i < 4; i++) {
         const t2 = i / 4;
@@ -401,17 +401,17 @@ export function drawBuilding(ctx, b, time, opt = {}) {
     }
     case 'storage': {
       // low storehouse: parapet round the roof, crates stacked on it, grain outside
-      isoBox(ctx, cx, cy, s * 0.78, s * 0.78, H, { left: '#ab9573', right: '#c6b28d', top: '#cdb994', rows: 4, tileW: 14 });
+      isoBox(ctx, cx, cy, s * 0.78, s * 0.78, H, { left: '#9c8560', right: '#bda57e', top: '#c4ad84', rows: 4, tileW: 14 });
       // parapet: a raised rim round the flat roof
       const pw = s * 0.78, ph = 3.2;
       ctx.save();
       diamond(ctx, cx, cy - H - ph, pw * 0.97, pw * 0.97);
-      ctx.fillStyle = '#b9a47f'; ctx.fill();
+      ctx.fillStyle = '#ac9571'; ctx.fill();
       diamond(ctx, cx, cy - H, pw * 0.70, pw * 0.70);
-      ctx.fillStyle = '#a8946f'; ctx.fill();
+      ctx.fillStyle = '#9b8562'; ctx.fill();
       ctx.restore();
       // merlons on the two front edges
-      ctx.fillStyle = '#d6c4a0';
+      ctx.fillStyle = '#c7b189';
       for (let i = -2; i <= 2; i++) {
         const mx = cx + i * (pw * HW * 0.30), my = cy - H - ph + Math.abs(i) * (pw * HH * 0.30);
         ctx.fillRect(mx - 2.4, my - 4.4, 4.8, 5);
@@ -440,7 +440,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
       ctx.beginPath();
       ctx.moveTo(cx - 12, cy + 2); ctx.lineTo(cx - 12, cy - 16);
       ctx.moveTo(cx + 12, cy + 2); ctx.lineTo(cx + 12, cy - 16); ctx.stroke();
-      poly(ctx, [[cx - 15, cy - 15], [cx + 15, cy - 15], [cx + 13, cy - 21], [cx - 13, cy - 21]], '#9c7844');
+      poly(ctx, [[cx - 15, cy - 15], [cx + 15, cy - 15], [cx + 13, cy - 21], [cx - 13, cy - 21]], '#8a6c2c');
       ctx.strokeStyle = 'rgba(255,236,196,.3)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx - 15, cy - 15); ctx.lineTo(cx + 15, cy - 15); ctx.stroke();
       // sacks of grain against the wall
@@ -572,10 +572,10 @@ export function drawBuilding(ctx, b, time, opt = {}) {
     }
     case 'blacksmith': {
       // stone hut, thatch roof, chimney smoking, forge glowing in the front
-      isoBox(ctx, cx, cy, s * 0.82, s * 0.82, H, { left: '#a89c86', right: '#c4b69c', top: '#cec0a4', rows: 4, tileW: 13 });
-      roof(ctx, cx, cy, s * 0.82, s * 0.82, H, 13, { c1: '#6b5a44', c2: '#84704f', rows: 4 });
-      ctx.fillStyle = '#9a9080'; ctx.fillRect(cx + 10, cy - H - 20, 8, 18);
-      ctx.fillStyle = '#7f7666'; ctx.fillRect(cx + 10, cy - H - 23, 8, 4);
+      isoBox(ctx, cx, cy, s * 0.82, s * 0.82, H, { left: '#9c8560', right: '#bda57e', top: '#c9b189', rows: 4, tileW: 13 });
+      roof(ctx, cx, cy, s * 0.82, s * 0.82, H, 13, { c1: '#8a6c2c', c2: '#a8863c', rows: 4 });
+      ctx.fillStyle = '#a08a68'; ctx.fillRect(cx + 10, cy - H - 20, 8, 18);
+      ctx.fillStyle = '#8a7654'; ctx.fillRect(cx + 10, cy - H - 23, 8, 4);
       ctx.save();
       for (let i = 0; i < 3; i++) {
         const t2 = (time * 0.45 + i * 0.33) % 1;
