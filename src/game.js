@@ -22,11 +22,12 @@ export const BUILDINGS = {
   ironmine:   { name: 'منجم الحديد', size: 2, hp: 340, cost: { wood: 24, stone: 12 }, cat: 'eco', iron: 0.14, build: 10, desc: 'بيطلع حديد من باطن الأرض' },
   pitchworks: { name: 'بير القار', size: 2, hp: 300, cost: { wood: 20, stone: 6 }, cat: 'eco', pitch: 0.12, build: 9, desc: 'بيستخرج القار الأسود من الأرض' },
   barracks:   { name: 'الثكنة', fem: true, size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'بتدرّب الجنود' },
-  blacksmith: { name: 'الحداد', size: 2, hp: 420, cost: { wood: 20, stone: 15 }, cat: 'mil', forge: 0.15, build: 11, desc: 'بيحدّد السلاح: جيشك بيضرب أقوى ١٥٪' },
+  blacksmith: { name: 'الحداد', size: 2, hp: 420, cost: { wood: 20, stone: 15 }, cat: 'mil', forge: 0.34, build: 11, desc: 'بيصهر الحديد ويطلع سلاح: كل حديدة وخشبة سلاح، وكل سلاح بيروح لجندي جديد' },
   drill:      { name: 'ميدان التدريب', size: 3, hp: 380, cost: { wood: 22, stone: 10 }, cat: 'mil', drill: 0.2, build: 10, desc: 'التدريب بيخلص أسرع ٢٠٪' },
   tower:      { name: 'البرج', size: 2, hp: 550, cost: { wood: 10, stone: 25 }, cat: 'def', range: 6.6, dmg: 7, rate: 1.3, build: 10, desc: 'بيرمي سهام على الأعداء' },
   wall:       { name: 'السور', size: 1, hp: 500, cost: { stone: 6 }, cat: 'def', build: 2.5, desc: 'بيسد الطريق على العدو' },
-  gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'def', build: 6, desc: 'سور بيعدي منه جيشك' }
+  gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'def', build: 6, desc: 'سور بيعدي منه جيشك' },
+  pitchditch: { name: 'خندق القار', size: 1, hp: 200, cost: { wood: 6, pitch: 10 }, cat: 'def', build: 3, ditch: true, passable: true, burn: 12, burnDmg: 16, refill: 8, desc: 'خندق مليان قار: ولّعه والعساكر اللي تعدّي عليه بتحترق' }
 };
 
 export const UNITS = {
@@ -85,6 +86,7 @@ export class Game {
       { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 190 },
       { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 210 }
     ];
+    for (const s of this.sides) { s.arms = 0; s.forgeT = 0; }
     this.generate();
     this.spawnStart();
     this.rebuildBlocked();
@@ -250,10 +252,11 @@ export class Game {
     }
     for (let k = 0; k < this.buildings.length; k++) {
       const b = this.buildings[k];
+      const passable = !!(BUILDINGS[b.type] && BUILDINGS[b.type].passable);
       for (let y = b.gy; y < b.gy + b.size; y++) for (let x = b.gx; x < b.gx + b.size; x++) {
         if (!this.inBounds(x, y)) continue;
         const i = this.idx(x, y);
-        this.blocked[i] = 1;
+        if (!passable) this.blocked[i] = 1;
         this.bIndex[i] = k;
       }
     }
@@ -299,7 +302,8 @@ export class Game {
       id: uid++, side, type, gx, gy, size: def.size,
       hp: done ? def.hp : def.hp * 0.35, maxHp: def.hp,
       done, progress: done ? 1 : 0, workers: [], queue: [], cd: 0, goldAcc: 0,
-      hitFlash: 0, smokeT: Math.random() * 2
+      hitFlash: 0, smokeT: Math.random() * 2,
+      burning: 0, spent: false, fireT: 0
     };
     this.buildings.push(b);
     this.rebuildBlocked();
@@ -323,7 +327,9 @@ export class Game {
       if (BLOCK_TERRAIN[this.terrain[i]]) return false;
       if (this.bIndex[i] >= 0) return false;
     }
-    // margin of one tile keeps buildings from touching
+    // margin of one tile keeps buildings from touching; ditches are the
+    // exception, they chain together into one long trench
+    if (BUILDINGS[type].ditch) return true;
     for (let y = gy - 1; y <= gy + s; y++) for (let x = gx - 1; x <= gx + s; x++) {
       if (!this.inBounds(x, y)) continue;
       if (this.bIndex[this.idx(x, y)] >= 0) return false;
@@ -367,16 +373,43 @@ export class Game {
     return true;
   }
 
+  // ---------------- pitch ditch ----------------
+  // one button does both jobs: a spent ditch is refilled with pitch, a full one
+  // is lit. Burning hurts every enemy standing on or next to the trench.
+  igniteDitch(b) {
+    const def = BUILDINGS.pitchditch;
+    if (!b || b.type !== 'pitchditch' || !b.done) return { ok: false, why: 'مفيش خندق' };
+    if (b.burning > 0) return { ok: false, why: 'الخندق ولعان أصلاً' };
+    if (b.spent) {
+      const cost = { pitch: def.refill };
+      if (!this.canAfford(b.side, cost)) return { ok: false, why: 'محتاج ' + def.refill + ' قار' };
+      this.pay(b.side, cost);
+      b.spent = false;
+      this.emit('ditchfill', { building: b });
+      return { ok: true, filled: true };
+    }
+    b.burning = def.burn;
+    b.fireT = 0;
+    this.sfx('fire', b.gx + 0.5, b.gy + 0.5);
+    this.emit('ignite', { building: b });
+    return { ok: true };
+  }
+
   // ---------------- units ----------------
   spawnUnit(type, side, gx, gy) {
     const def = UNITS[type];
+    // a soldier takes a weapon from the armoury if the smith has forged one
+    const sd = this.sides[side];
+    let armed = false;
+    if (type !== 'peasant' && sd && (sd.arms || 0) >= 1) { sd.arms -= 1; armed = true; }
     const spot = this.freeSpotNear(gx, gy);
     const u = {
       id: uid++, side, type, x: spot.x + 0.5, y: spot.y + 0.5,
       hp: def.hp, maxHp: def.hp, state: 'idle', path: null, pi: 0,
       target: null, cd: Math.random() * 0.5, anim: Math.random() * 6.28,
       dir: side === 0 ? -0.6 : 2.4, carry: null, job: null, buildTarget: null,
-      hitFlash: 0, dead: false, selected: false, morale: 1, workT: 0, orderT: 0
+      hitFlash: 0, dead: false, selected: false, morale: 1, workT: 0, orderT: 0,
+      armed
     };
     this.units.push(u);
     return u;
@@ -617,7 +650,17 @@ export class Game {
       s.res.food += food * dt;
       s.res.iron = (s.res.iron || 0) + iron * dt;
       s.res.pitch = (s.res.pitch || 0) + pitch * dt;
-      s.forge = Math.min(0.45, forge);
+      // the smith turns iron and wood into weapons, one every few seconds
+      s.arms = s.arms || 0;
+      s.forgeT = (s.forgeT || 0) + forge * dt;
+      if (s.forgeT >= 1) {
+        const want = Math.floor(s.forgeT);
+        const can = Math.min(want, Math.floor(Math.min(s.res.iron || 0, s.res.wood || 0)));
+        if (can > 0) {
+          s.res.iron -= can; s.res.wood -= can; s.arms += can; s.forgeT -= can;
+          if (s.id === this.mySide) this.emit('arms', { side: s.id, n: can });
+        } else { s.forgeT = 0.95; }
+      }
       s.drill = Math.min(0.4, drill);
     }
 
@@ -635,6 +678,25 @@ export class Game {
       const b = this.buildings[i];
       const def = BUILDINGS[b.type];
       b.hitFlash = Math.max(0, b.hitFlash - dt * 3);
+      // a lit trench burns the enemy standing in it, then goes dry
+      if (b.type === 'pitchditch' && b.burning > 0) {
+        const bd = BUILDINGS.pitchditch;
+        b.burning -= dt;
+        b.fireT = (b.fireT || 0) + dt;
+        const cx = b.gx + 0.5, cy = b.gy + 0.5;
+        for (const u of this.units) {
+          if (u.dead || u.side === b.side) continue;
+          if (dist2(u.x, u.y, cx, cy) > 1.7) continue;
+          u.hp -= bd.burnDmg * dt;
+          u.hitFlash = Math.max(u.hitFlash, 0.45);
+          if (u.hp <= 0) { u.dead = true; this.addParticle('dust', u.x, u.y, { life: 0.9, big: true }); }
+        }
+        if (b.burning <= 0) {
+          b.burning = 0; b.spent = true;
+          this.addParticle('dust', cx, cy, { life: 1.4, big: true });
+          this.emit('ditchout', { building: b });
+        }
+      }
       // towers shoot
       if (def.range) {
         b.cd -= dt;
@@ -893,15 +955,14 @@ export class Game {
       u.cd = def.rate;
       u.anim += 1.6;
       u.atkAnim = 0.001;
-      if (def.ranged) u.pending = { target: t, dmg: def.dmg, side: u.side, at: 0.5 };
-      else { this.sfx('sword', u.x, u.y); this.damage(t, def.dmg, u.side); }
+      const hit = def.dmg * (u.armed ? 1.3 : 1);
+      if (def.ranged) u.pending = { target: t, dmg: hit, side: u.side, at: 0.5 };
+      else { this.sfx('sword', u.x, u.y); this.damage(t, hit, u.side); }
     }
   }
 
   damage(target, dmg, fromSide) {
     if (!target || target.hp <= 0) return;
-    const fs = this.sides[fromSide];
-    if (fs && fs.forge) dmg = dmg * (1 + fs.forge);
     target.hp -= dmg;
     target.hitFlash = 1;
     if (target.x !== undefined) {

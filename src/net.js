@@ -165,6 +165,7 @@ export class Net {
       return { ok: true };
     };
     g.demolish = (b) => { this.send({ k: 'cmd', c: { t: 'dem', b: b.id } }); return true; };
+    g.igniteDitch = (b) => { this.send({ k: 'cmd', c: { t: 'ignite', b: b.id } }); return { ok: true, pending: true }; };
   }
 
   // ---------------- host: run an order from the other phone ----------------
@@ -211,6 +212,13 @@ export class Net {
     if (c.t === 'dem') {
       const b = g.buildings.find((x) => x.id === c.b && x.side === side);
       if (b) g.demolish(b);
+      return;
+    }
+    if (c.t === 'ignite') {
+      const b = g.buildings.find((x) => x.id === c.b && x.side === side);
+      if (!b) return;
+      const r = g.igniteDitch(b);
+      if (!r.ok) this.deny(r.why);
     }
   }
 
@@ -234,11 +242,13 @@ export class Net {
   // ---------------- state packet ----------------
   snapshot() {
     const g = this.game;
-    const res = g.sides.map((s) => [r1(s.res.wood), r1(s.res.stone), r1(s.res.food), r1(s.res.gold), s.popCap]);
+    const res = g.sides.map((s) => [r1(s.res.wood), r1(s.res.stone), r1(s.res.food), r1(s.res.gold), s.popCap,
+      r1(s.res.iron || 0), r1(s.res.pitch || 0), Math.floor(s.arms || 0)]);
     const b = [];
     for (const x of g.buildings) {
       b.push([x.id, x.type, x.gx, x.gy, x.side, Math.round(x.hp), x.done ? 1 : 0,
-        x.queue.length ? [x.queue[0].type, r1(x.queue[0].t), x.queue.length] : 0]);
+        x.queue.length ? [x.queue[0].type, r1(x.queue[0].t), x.queue.length] : 0,
+        x.burning > 0 ? 1 : 0, x.spent ? 1 : 0]);
     }
     const u = [];
     for (const x of g.units) if (!x.dead) u.push([x.id, x.type, x.side, r2(x.x), r2(x.y), Math.round(x.hp), x.state]);
@@ -254,6 +264,7 @@ export class Net {
       if (!S) continue;
       S.res.wood = s.r[i][0]; S.res.stone = s.r[i][1];
       S.res.food = s.r[i][2]; S.res.gold = s.r[i][3]; S.popCap = s.r[i][4];
+      if (s.r[i].length > 5) { S.res.iron = s.r[i][5]; S.res.pitch = s.r[i][6]; S.arms = s.r[i][7]; }
     }
 
     const oldB = new Map();
@@ -271,6 +282,8 @@ export class Net {
         if (a[4] === g.mySide) g.emit('built', { building: x });
       } else {
         if (a[5] < x.hp - 0.5) x.hitFlash = 1;
+        x.burning = a[8] ? 1 : 0;
+        x.spent = !!a[9];
         if (!x.done && a[6] && a[4] === g.mySide) g.emit('built', { building: x });
         x.hp = a[5]; x.done = !!a[6]; x.progress = a[6] ? 1 : 0;
         x.queue = [];

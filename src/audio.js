@@ -10,9 +10,9 @@ const lastAt = {};
 
 // mix trims, set by measuring the rendered cues: sword and bow were sitting
 // under the thud, the coin under everything
-const TRIM = { sword: 1.75, bow: 1.45, thud: 1, build: 1.05, coin: 1.4, ready: 1.35, alarm: 1, rumble: 1 };
+const TRIM = { sword: 1.75, bow: 1.45, thud: 1, build: 1.05, coin: 1.4, ready: 1.35, alarm: 1, rumble: 1, fire: 1.6 };
 
-const THROTTLE = { sword: 0.07, thud: 0.06, bow: 0.09, coin: 0.05, build: 0.12, ready: 0.2, alarm: 1.2, rumble: 0.15 };
+const THROTTLE = { sword: 0.07, thud: 0.06, bow: 0.09, coin: 0.05, build: 0.12, ready: 0.2, alarm: 1.2, rumble: 0.15, fire: 0.4 };
 
 // one shared noise buffer, built lazily for whatever sample rate we get
 let noiseBuf = null, noiseRate = 0;
@@ -105,6 +105,20 @@ const CUES = {
     tone(c, dest, t + 0.055, 0.16, 'sine', 1568, 1568, 0.13);
   },
   // a unit finished training: a short rising figure
+  // pitch catching light: a low whoosh that swells, with a body under it
+  fire(c, dest, t) {
+    const n = noiseVoice(c, dest, t, 1.1, 0.0001);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(950, t);
+    lp.frequency.exponentialRampToValueAtTime(240, t + 1.0);
+    n.src.disconnect(); n.src.connect(lp); lp.connect(n.out);
+    n.out.gain.setValueAtTime(0.0001, t);
+    n.out.gain.exponentialRampToValueAtTime(0.5, t + 0.1);
+    n.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+    tone(c, dest, t, 0.7, 'sine', 130, 58, 0.28);
+    tone(c, dest, t + 0.06, 0.45, 'triangle', 240, 120, 0.12);
+  },
   ready(c, dest, t) {
     const notes = [523, 659, 784];
     notes.forEach((f, i) => tone(c, dest, t + i * 0.085, 0.16, 'triangle', f, f, 0.14));

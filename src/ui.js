@@ -83,6 +83,38 @@ const GLYPHS = {
     ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(12, -26); ctx.quadraticCurveTo(30, -34, 44, -18); ctx.stroke();
   },
+  pitchditch(ctx) {
+    // the dug rim, then the sunken trench with tar in it and a flame on top
+    ctx.fillStyle = '#b9975c';
+    ctx.beginPath(); ctx.ellipse(0, 14, 44, 18, 0, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(70,52,28,.75)'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = '#3b3028';
+    ctx.beginPath();
+    ctx.moveTo(-34, 10); ctx.lineTo(0, -8); ctx.lineTo(34, 10);
+    ctx.lineTo(34, 16); ctx.lineTo(0, -2); ctx.lineTo(-34, 16);
+    ctx.closePath(); ctx.fill();
+    const g = ctx.createLinearGradient(0, -6, 0, 26);
+    g.addColorStop(0, '#2a2420'); g.addColorStop(.55, '#0c0a09'); g.addColorStop(1, '#1c1613');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -6); ctx.lineTo(32, 10); ctx.lineTo(0, 26); ctx.lineTo(-32, 10);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(150,150,160,.30)';
+    ctx.beginPath(); ctx.ellipse(-8, 8, 12, 4.5, -0.2, 0, 6.3); ctx.fill();
+    const fl = (h, col, w) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(-w, 4);
+      ctx.quadraticCurveTo(-w * 0.5, 4 - h * 0.6, 1, 4 - h);
+      ctx.quadraticCurveTo(w * 0.6, 4 - h * 0.55, w, 4);
+      ctx.closePath(); ctx.fill();
+    };
+    fl(40, '#e2681e', 11);
+    fl(26, '#f5a52c', 7.5);
+    fl(15, '#ffe08a', 4.5);
+    ctx.fillStyle = '#f0a53c';
+    [[-20, -12], [18, -18], [6, -30]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 6.3); ctx.fill(); });
+  },
   pitchworks(ctx) {
     const g = ctx.createLinearGradient(0, -4, 0, 30);
     g.addColorStop(0, '#2a2622'); g.addColorStop(1, '#0d0b0a');
@@ -179,7 +211,7 @@ const TABS = [
   { id: 'mil', label: 'عسكري', icon: SVG_MIL },
   { id: 'def', label: 'دفاع', icon: SVG_DEF }
 ];
-const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', storage: '6', mill: '7', barracks: '1', blacksmith: '2', drill: '3', tower: '1', wall: '2', gate: '3' };
+const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', storage: '6', mill: '7', barracks: '1', blacksmith: '2', drill: '3', tower: '1', wall: '2', gate: '3', pitchditch: '4' };
 
 export class UI {
   constructor(game, renderer) {
@@ -373,7 +405,7 @@ export class UI {
       const mine = b.side === this.game.mySide;
       let html = `<h3><canvas class="selico" width="96" height="66" style="width:48px;height:33px;vertical-align:middle"></canvas>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
       html += `<div class="hpbar ${mine ? '' : 'enemy'}"><i style="width:${clamp(b.hp / b.maxHp * 100, 0, 100)}%"></i></div>`;
-      html += `<div class="row"><span>${def.desc || ''}</span></div>`;
+      if (b.type !== 'pitchditch') html += `<div class="row"><span>${def.desc || ''}</span></div>`;
       if (def.jobs) html += `<div class="row"><span>العمال</span><b>${b.workers.length}/${def.jobs}</b></div>`;
       if (mine && b.type === 'barracks' && b.done) {
         html += `<div class="acts">`;
@@ -384,12 +416,29 @@ export class UI {
           html += `<button data-train="${t}">${d.name}<small>${costTxt}</small></button>`;
         }
         html += `</div>`;
+        html += `<div class="row"><span>أسلحة في المخزن</span><b>${Math.floor(this.game.sides[b.side].arms || 0)}</b></div>`;
         if (b.queue.length) {
           const q = b.queue[0];
           html += `<div class="q">بيتدرب: ${UNITS[q.type].name} — ${Math.round((1 - q.t / q.total) * 100)}% ${b.queue.length > 1 ? `(+${b.queue.length - 1})` : ''}</div>`;
         }
       }
-      if (mine && b.type !== 'keep') html += `<div class="acts"><button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (بترجع نص الموارد)</button></div>`;
+      if (mine && b.type === 'blacksmith' && b.done) {
+        const sd = this.game.sides[b.side];
+        html += `<div class="row"><span>بيصهر</span><b>حديد + خشب → سلاح</b></div>`;
+        html += `<div class="row"><span>أسلحة جاهزة</span><b>${Math.floor(sd.arms || 0)}</b></div>`;
+        html += `<div class="row"><span>الحديد في المخزن</span><b>${Math.floor(sd.res.iron || 0)}</b></div>`;
+      }
+      let ditchBtn = '';
+      if (mine && b.type === 'pitchditch') {
+        const dd = BUILDINGS.pitchditch;
+        const state = b.burning > 0 ? `ولعان — فاضل ${Math.ceil(b.burning)} ثانية` : (b.spent ? 'ناشف، محتاج قار' : 'مليان قار وجاهز');
+        html += `<div class="row"><span>الحالة</span><b>${state}</b></div>`;
+        if (b.burning > 0) ditchBtn = `<button disabled>الخندق ولعان</button>`;
+        else if (b.spent) ditchBtn = `<button data-ditch="1">عبّي القار<small>${dd.refill} قار</small></button>`;
+        else ditchBtn = `<button data-ditch="1">ولّع القار<small>${dd.burnDmg} ضرر/ث</small></button>`;
+      }
+      const demBtn = mine && b.type !== 'keep' ? `<button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (بترجع نص الموارد)</button>` : '';
+      if (ditchBtn || demBtn) html += `<div class="acts">${ditchBtn}${demBtn}</div>`;
       el.innerHTML = html;
       const ic = el.querySelector('.selico');
       if (ic) this.drawIcon(ic, b.type);
@@ -400,6 +449,13 @@ export class UI {
           this.renderSel();
         };
       });
+      const di = el.querySelector('[data-ditch]');
+      if (di) di.onclick = () => {
+        const r = this.game.igniteDitch(b);
+        if (!r.ok) this.toast(r.why, 'bad');
+        else if (!r.pending) this.toast(r.filled ? 'الخندق اتملى قار' : 'القار ولع!', 'good');
+        this.renderSel();
+      };
       const dm = el.querySelector('[data-demolish]');
       if (dm) dm.onclick = () => { this.game.demolish(b); this.selectNone(); };
       return;
@@ -410,7 +466,8 @@ export class UI {
       let html = `<h3>${def.name} ×${s.units.length}</h3>`;
       html += `<div class="hpbar ${u.side === this.game.mySide ? '' : 'enemy'}"><i style="width:${clamp(u.hp / u.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>الصحة</span><b>${Math.round(u.hp)}/${u.maxHp}</b></div>`;
-      html += `<div class="row"><span>الضرر</span><b>${def.dmg}</b></div>`;
+      html += `<div class="row"><span>الضرر</span><b>${Math.round(def.dmg * (u.armed ? 1.3 : 1))}</b></div>`;
+      if (u.armed) html += `<div class="row"><span>السلاح</span><b>حديدة محَدّدة (+٣٠٪)</b></div>`;
       if (u.job) html += `<div class="row"><span>شغال في</span><b>${BUILDINGS[u.job.building.type].name}</b></div>`;
       if (u.buildTarget) html += `<div class="row"><span>بيبني</span><b>${BUILDINGS[u.buildTarget.type].name}</b></div>`;
       if (u.side === this.game.mySide) html += `<div class="q">دوس على الأرض يتحرك، ودوس على عدو يهجم</div>`;
@@ -454,5 +511,5 @@ export class UI {
 }
 
 function labelOf(k) {
-  return { wood: 'خشب', stone: 'حجر', food: 'أكل', gold: 'ذهب', iron: 'حديد', pitch: 'قار' }[k] || k;
+  return { wood: 'خشب', stone: 'حجر', food: 'أكل', gold: 'ذهب', iron: 'حديد', pitch: 'قار', arms: 'سلاح' }[k] || k;
 }

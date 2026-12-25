@@ -395,6 +395,92 @@ export function drawBuilding(ctx, b, time, opt = {}) {
     }
   }
 
+  if (t === 'pitchditch') {
+    // a trench, not a building: an earth rim, a dark pit wall, then the tar
+    const burning = (b.burning || 0) > 0;
+    const spent = !!b.spent && !burning;
+    const wT = s * 0.98;
+    diamond(ctx, cx, cy, wT, wT);
+    ctx.fillStyle = '#8d7346'; ctx.fill();
+    if (Assets.pat && Assets.pat.stone) {
+      ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = Assets.pat.stone;
+      diamond(ctx, cx, cy, wT, wT); ctx.fill(); ctx.restore();
+    }
+    diamond(ctx, cx, cy, wT, wT);
+    ctx.strokeStyle = 'rgba(58,42,20,.55)'; ctx.lineWidth = 1; ctx.stroke();
+    // the pit wall inside the rim, darker at the back
+    const wall = ctx.createLinearGradient(cx, cy - 10, cx, cy + 12);
+    wall.addColorStop(0, '#1e1814'); wall.addColorStop(0.55, '#332a22'); wall.addColorStop(1, '#4a3a2c');
+    diamond(ctx, cx, cy + 1, wT * 0.88, wT * 0.88);
+    ctx.fillStyle = wall; ctx.fill();
+    // the tar
+    const py = cy + 2.5;
+    diamond(ctx, cx, py, wT * 0.70, wT * 0.70);
+    const grd = ctx.createLinearGradient(cx, py - 11, cx, py + 11);
+    if (spent) { grd.addColorStop(0, '#302823'); grd.addColorStop(1, '#100d0b'); }
+    else { grd.addColorStop(0, '#3d3128'); grd.addColorStop(0.5, '#0b0908'); grd.addColorStop(1, '#221a15'); }
+    ctx.fillStyle = grd; ctx.fill();
+    diamond(ctx, cx, py, wT * 0.70, wT * 0.70);
+    ctx.strokeStyle = 'rgba(14,10,8,.75)'; ctx.lineWidth = 1.3; ctx.stroke();
+    // lip light on the front edge of the dug rim
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,238,200,.22)'; ctx.lineWidth = 1.4;
+    const hw = (wT + wT) * HW / 2, hh = (wT + wT) * HH / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw / 2, cy); ctx.lineTo(cx, cy + hh / 2); ctx.lineTo(cx + hw / 2, cy);
+    ctx.stroke();
+    ctx.restore();
+    if (!spent) {
+      // soft tar still catches the light
+      ctx.save();
+      ctx.globalAlpha = 0.18 + Math.sin(time * 1.4) * 0.06;
+      ctx.fillStyle = '#d2c8c4';
+      ctx.beginPath(); ctx.ellipse(cx - 7, py - 4, 12, 4, -0.12, 0, 6.3); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.strokeStyle = 'rgba(128,112,96,.35)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, py - 2); ctx.lineTo(cx - 3, py + 2); ctx.lineTo(cx + 6, py - 3); ctx.lineTo(cx + 14, py + 1);
+      ctx.stroke(); ctx.restore();
+    }
+    if (burning) {
+      const f = Math.sin(time * 9) * 0.5 + Math.sin(time * 15.3) * 0.3;
+      const gl = ctx.createRadialGradient(cx, py - 6, 2, cx, py - 6, 46);
+      gl.addColorStop(0, 'rgba(255,172,64,.42)');
+      gl.addColorStop(1, 'rgba(255,120,30,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath(); ctx.arc(cx, py - 6, 46, 0, 6.3); ctx.fill();
+      // a wall of fire along the trench, not a row of candles
+      for (let i = -3; i <= 3; i++) {
+        const fx = cx + i * 8;
+        const fy = py + (i % 2 ? 2.5 : -0.5);
+        const hgt = 22 + Math.sin(time * 8 + i * 1.7) * 5 + f * 3 - Math.abs(i) * 2.2;
+        const wd = 6.4 - Math.abs(i) * 0.5;
+        const fl = (h, col, w2) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(fx - w2, fy);
+          ctx.quadraticCurveTo(fx - w2 * 0.5, fy - h * 0.65, fx + f * 1.2, fy - h);
+          ctx.quadraticCurveTo(fx + w2 * 0.5, fy - h * 0.6, fx + w2, fy);
+          ctx.closePath(); ctx.fill();
+        };
+        fl(hgt, '#e2681e', wd);
+        fl(hgt * 0.66, '#f5a52c', wd * 0.7);
+        fl(hgt * 0.36, '#ffe08a', wd * 0.42);
+      }
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const t2 = (time * 0.5 + i * 0.27) % 1;
+        const sx = cx + Math.sin(time * 1.2 + i * 2.1) * 9;
+        const sy = py - 14 - t2 * 34;
+        ctx.globalAlpha = 0.16 * (1 - t2);
+        ctx.fillStyle = '#3a3129';
+        ctx.beginPath(); ctx.arc(sx, sy, 5 + t2 * 9, 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   if (flash > 0) {
     ctx.save();
     ctx.globalAlpha = flash * 0.4;
