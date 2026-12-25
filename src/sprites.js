@@ -161,60 +161,106 @@ const SIDE_COL = [
   { cloth: '#1f5a7a', trim: '#cfe6f0', metal: '#b9bec6', skin: '#c08a5e' }
 ];
 
+// palette sampled from the sprite sheets (leather browns, sand cloth, warm skin)
+const ART_PAL = { leather: '#6b4a28', leatherDark: '#4a3018', sand: '#e6cf9e', sandLight: '#f0e0b0', skin: '#c08a5e', skinDark: '#9a6a42', metal: '#b9bec6', metalDark: '#8b9099' };
+// one accent per side so armies stay tellable apart without recolouring the whole figure
+const SIDE_ACCENT = ['#2f6b4f', '#8c2f2f', '#9a6f1f', '#4b2f6b', '#1f5a7a'];
+
 export function drawUnit(ctx, u, time) {
-  const col = SIDE_COL[u.side] || SIDE_COL[0];
+  const accent = SIDE_ACCENT[u.side] || SIDE_ACCENT[0];
   const x = u.sx, y = u.sy;
   const moving = u.state === 'move' || u.state === 'wander' || u.state === 'job' || u.state === 'build';
   const swing = Math.sin(u.anim * (moving ? 1 : 0.6));
   const bob = moving ? Math.abs(Math.sin(u.anim)) * 1.4 : Math.sin(time * 1.6 + u.id) * 0.5;
-  const s = u.type === 'knight' ? 1.42 : u.type === 'peasant' ? 1.2 : 1.3;
+  const knight = u.type === 'knight';
+  // scaled so the procedural figure matches the drawn height of the sprite sheets (~58px)
+  const s = (knight ? 1.34 : u.type === 'peasant' ? 1.14 : 1.22) * 1.46;
   ctx.save();
   ctx.translate(x, y);
   // shadow
-  ctx.beginPath(); ctx.ellipse(0, 0, 7 * s, 3.6 * s, 0, 0, 6.3);
+  ctx.beginPath(); ctx.ellipse(0, 0, 6.6 * s, 3.2 * s, 0, 0, 6.3);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fill();
   ctx.translate(0, -bob);
 
   const bodyY = -13 * s;
   // legs
-  ctx.strokeStyle = '#3b2f22'; ctx.lineWidth = 2.4 * s; ctx.lineCap = 'round';
+  ctx.strokeStyle = ART_PAL.leatherDark; ctx.lineWidth = 2.4 * s; ctx.lineCap = 'round';
   const legSwing = moving ? swing * 3 : 0;
   ctx.beginPath(); ctx.moveTo(-1.6 * s, bodyY + 6 * s); ctx.lineTo(-2.4 * s + legSwing, -0.6 * s); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(1.6 * s, bodyY + 6 * s); ctx.lineTo(2.4 * s - legSwing, -0.6 * s); ctx.stroke();
-  // torso (tunic)
-  ctx.fillStyle = col.cloth;
+  // torso (leather tunic, sand hem) matching the sheet palette
+  ctx.fillStyle = ART_PAL.leather;
   ctx.beginPath();
   ctx.moveTo(-4 * s, bodyY + 6.5 * s); ctx.lineTo(4 * s, bodyY + 6.5 * s);
   ctx.lineTo(3.2 * s, bodyY - 1.5 * s); ctx.lineTo(-3.2 * s, bodyY - 1.5 * s);
   ctx.closePath(); ctx.fill();
-  // trim
-  ctx.fillStyle = col.trim; ctx.fillRect(-3.4 * s, bodyY + 3.4 * s, 6.8 * s, 1.5 * s);
+  // side sash down the chest
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.moveTo(-1.5 * s, bodyY - 1.5 * s); ctx.lineTo(1.2 * s, bodyY - 1.5 * s);
+  ctx.lineTo(2.6 * s, bodyY + 6.5 * s); ctx.lineTo(-0.2 * s, bodyY + 6.5 * s);
+  ctx.closePath(); ctx.fill();
+  // sand trim
+  ctx.fillStyle = ART_PAL.sand; ctx.fillRect(-3.6 * s, bodyY + 4.2 * s, 7.2 * s, 1.5 * s);
   // head
-  ctx.fillStyle = col.skin;
+  ctx.fillStyle = ART_PAL.skin;
   ctx.beginPath(); ctx.arc(0, bodyY - 4.2 * s, 3.1 * s, 0, 6.3); ctx.fill();
   // headgear
   if (u.type === 'peasant') {
-    ctx.fillStyle = '#c9b183';
+    ctx.fillStyle = ART_PAL.sand;
     ctx.beginPath(); ctx.ellipse(0, bodyY - 5.6 * s, 3.6 * s, 1.9 * s, 0, Math.PI, 0); ctx.fill();
+  } else if (knight) {
+    // full helm, nasal bar and plume
+    ctx.fillStyle = ART_PAL.metal;
+    ctx.beginPath(); ctx.arc(0, bodyY - 4.4 * s, 3.5 * s, Math.PI, 0); ctx.fill();
+    ctx.fillRect(-3.5 * s, bodyY - 4.4 * s, 7 * s, 3.4 * s);
+    ctx.fillStyle = ART_PAL.metalDark; ctx.fillRect(-0.5 * s, bodyY - 4.6 * s, 1 * s, 3.4 * s);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(0, bodyY - 7.6 * s);
+    ctx.quadraticCurveTo(-3.6 * s - swing * 0.8 * s, bodyY - 9.4 * s, -5.2 * s - swing * 1.2 * s, bodyY - 5.6 * s);
+    ctx.quadraticCurveTo(-2.6 * s, bodyY - 7.2 * s, 0, bodyY - 6.4 * s);
+    ctx.closePath(); ctx.fill();
   } else {
-    ctx.fillStyle = col.metal;
+    // conical helm with a sand cloth wrap
+    ctx.fillStyle = ART_PAL.metal;
     ctx.beginPath(); ctx.ellipse(0, bodyY - 4.6 * s, 3.3 * s, 2.7 * s, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.25)';
+    ctx.fillStyle = ART_PAL.sand;
+    ctx.beginPath(); ctx.ellipse(0, bodyY - 5.4 * s, 3.5 * s, 1.2 * s, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
     ctx.beginPath(); ctx.ellipse(-1 * s, bodyY - 5.2 * s, 1.3 * s, 0.9 * s, 0, 0, 6.3); ctx.fill();
   }
   // weapon arm
-  if (u.type === 'spearman' || u.type === 'knight') {
-    ctx.strokeStyle = col.metal; ctx.lineWidth = 2 * s;
+  if (knight) {
+    // pauldrons
+    ctx.fillStyle = ART_PAL.metal;
+    ctx.beginPath(); ctx.ellipse(-3.6 * s, bodyY - 0.6 * s, 2.4 * s, 1.7 * s, -0.3, 0, 6.3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(3.6 * s, bodyY - 0.6 * s, 2.4 * s, 1.7 * s, 0.3, 0, 6.3); ctx.fill();
+    // shield on the left arm
+    ctx.fillStyle = ART_PAL.sand;
+    ctx.beginPath();
+    ctx.moveTo(-7.2 * s, bodyY - 1 * s); ctx.lineTo(-3.4 * s, bodyY - 1 * s);
+    ctx.lineTo(-3.4 * s, bodyY + 5.6 * s); ctx.lineTo(-5.3 * s, bodyY + 7.6 * s);
+    ctx.lineTo(-7.2 * s, bodyY + 5.6 * s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.1 * s; ctx.stroke();
+    // sword raised on the right
+    ctx.strokeStyle = ART_PAL.metalDark; ctx.lineWidth = 2 * s;
+    ctx.beginPath(); ctx.moveTo(3 * s, bodyY + 1 * s); ctx.lineTo(6.2 * s, bodyY - 1.4 * s); ctx.stroke();
+    ctx.strokeStyle = '#dfe6ee'; ctx.lineWidth = 1.7 * s;
+    const sw = swing * 1.6 * s;
+    ctx.beginPath(); ctx.moveTo(6.2 * s, bodyY - 1.4 * s); ctx.lineTo(7.6 * s + sw, bodyY - 10.5 * s); ctx.stroke();
+    ctx.strokeStyle = ART_PAL.leather; ctx.lineWidth = 2.2 * s;
+    ctx.beginPath(); ctx.moveTo(5.6 * s, bodyY - 1.6 * s); ctx.lineTo(7.4 * s, bodyY - 3.2 * s); ctx.stroke();
+  } else if (u.type === 'spearman') {
+    ctx.strokeStyle = ART_PAL.skinDark; ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.moveTo(3 * s, bodyY + 1 * s); ctx.lineTo(6.5 * s, bodyY - 2 * s); ctx.stroke();
     // spear
     ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 1.6 * s;
     ctx.beginPath(); ctx.moveTo(5 * s, bodyY + 6 * s); ctx.lineTo(8 * s, bodyY - 14 * s); ctx.stroke();
     ctx.fillStyle = '#dfe6ee';
     ctx.beginPath(); ctx.moveTo(8 * s, bodyY - 14 * s); ctx.lineTo(6.6 * s, bodyY - 9 * s); ctx.lineTo(9.4 * s, bodyY - 9 * s); ctx.closePath(); ctx.fill();
-    if (u.type === 'knight') {
-      ctx.fillStyle = 'rgba(200,60,60,.85)';
-      ctx.beginPath(); ctx.moveTo(8 * s, bodyY - 14 * s); ctx.lineTo(12 * s + swing, bodyY - 11 * s); ctx.lineTo(8 * s, bodyY - 9 * s); ctx.fill();
-    }
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.moveTo(8 * s, bodyY - 14 * s); ctx.lineTo(11 * s + swing, bodyY - 11 * s); ctx.lineTo(8 * s, bodyY - 9 * s); ctx.fill();
   } else if (u.type === 'archer') {
     ctx.strokeStyle = '#7a5a30'; ctx.lineWidth = 1.8 * s;
     ctx.beginPath(); ctx.arc(5 * s, bodyY, 5 * s, -1.1, 1.1); ctx.stroke();
