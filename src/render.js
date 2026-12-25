@@ -474,8 +474,11 @@ export class Renderer {
       let tbl = this._grainTbl;
       if (!tbl) {
         tbl = this._grainTbl = new Float32Array(65536);
-        let sd = 20261226;
-        for (let i = 0; i < 65536; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; tbl[i] = sd / 0x7fffffff; }
+        let sd = 20261226 >>> 0;
+        for (let i = 0; i < 65536; i++) {
+          sd ^= sd << 13; sd >>>= 0; sd ^= sd >>> 17; sd ^= sd << 5; sd >>>= 0;
+          tbl[i] = sd / 4294967296;
+        }
       }
       const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
       let qPrev = -1;
@@ -522,41 +525,23 @@ export class Renderer {
           if (k === 0) {                              // light sand: wind ripples
             const w2 = gr(gx >> 1, gy >> 1);
             const rip = Math.sin((wy * 0.86 + wx * 0.30) * 0.62 + w2 * 3.4);
-            dr = (rip > 0.55 ? 6 : rip < -0.45 ? -7 : 0) + (gr(gx, gy) - 0.5) * 8;
+            dr = (rip > 0.55 ? 6 : rip < -0.45 ? -7 : 0) + (gr(gx, gy) - 0.5) * 14;
+            if (gr(gx >> 1, gy >> 1) > 0.94) dr -= 12;   // same grit as the darker sand
           } else if (k === 1) {                       // mid sand: grit
             dr = (gr(gx, gy) - 0.5) * 15;
             if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 13;
           } else if (k === 2) {
-            // stone reads on value, not on grit: irregular blocks of two sizes with a
-            // lit lip on the top edge and a line of shade under the bottom, and a few
-            // long cracks gated by noise so they never lay down a grid
-            const vn = (a, b2) => {
-              const ix0 = Math.floor(a), iy0 = Math.floor(b2), fx = a - ix0, fy = b2 - iy0;
-              const u = fx * fx * (3 - 2 * fx), v2 = fy * fy * (3 - 2 * fy);
-              const g00 = gr(ix0, iy0), g10 = gr(ix0 + 1, iy0), g01 = gr(ix0, iy0 + 1), g11 = gr(ix0 + 1, iy0 + 1);
-              return (g00 * (1 - u) + g10 * u) * (1 - v2) + (g01 * (1 - u) + g11 * u) * v2;
-            };
-            const rvAt = (a, b2) => vn(a / 44, b2 / 44) * 0.74 + vn(a / 16 + 11, b2 / 16 + 7) * 0.26;
-            const nz = (gr(gx, gy) - 0.5) * 0.30;
-            const blkOf = (b2) => Math.max(0, Math.min(2, Math.floor(rvAt(wx, b2) * 2.2 + nz)));
-            const blk = blkOf(wy), upB = blkOf(wy - 7), dnB = blkOf(wy + 7);
-            const lfB = Math.max(0, Math.min(2, Math.floor(rvAt(wx - 7, wy) * 2.2 + nz)));
-            const rtB = Math.max(0, Math.min(2, Math.floor(rvAt(wx + 7, wy) * 2.2 + nz)));
-            dr = [-26, 1, 28][blk] + (gr(gx, gy) - 0.5) * 11;
-            if (blk !== upB) dr += 20;              // sunlit lip on the top edge
-            if (blk !== dnB) dr -= 26;              // shade under the bottom edge
-            if (blk !== lfB) dr += 6;
-            if (blk !== rtB) dr -= 9;
-            if (gr(Math.floor(wx / 46) + 3, Math.floor(wy / 46)) > 0.72) {
-              const cr = Math.abs(Math.sin(wx * 0.05 + Math.floor(wy / 70) * 2.3));
-              if (cr < 0.04) dr -= 22;
-            }
+            // ground tone only: the stone pieces themselves are drawn as shapes in
+            // drawGroundDetail, where they stay crisp at any zoom
+            dr = (gr(gx, gy) - 0.5) * 15;
+            if (gr(gx >> 1, gy >> 1) > 0.90) dr -= 13;
           } else {                                    // dark: heavy grit
             dr = (gr(gx, gy) - 0.5) * 23;
             if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 15;
           }
           if (inBorder && gr(gx, gy) > 0.88) dr -= 18;  // a few loose stones on the seam
           r0 += dr; g0 += dr * 0.92; b0 += dr * 0.80;
+
 
           od[o] = r0 + (WET[0] - r0) * gv;
           od[o + 1] = g0 + (WET[1] - g0) * gv;
@@ -683,7 +668,35 @@ export class Renderer {
             ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.4, r * 0.6, 0, 6.3); ctx.fill();
           }
         } else if (b === 2) {
-          // rock: a crack plus loose stones
+          // stone pieces: cut shapes with an edge, a lit top and a shadow under them,
+          // drawn as paths so they keep their edge at every zoom
+          const nP = 1 + Math.floor(r2 * 2);
+          for (let i = 0; i < nP; i++) {
+            const hx = hash(cx * 5 + i, cy * 3, 21), hy = hash(cx + i * 9, cy * 7, 22);
+            const bx2 = sx + (hx - 0.5) * cell * 0.85, by2 = sy + (hy - 0.5) * cell * 0.85;
+            const rr = 5 + hash(i, cx + cy, 23) * 9;
+            const verts = 6;
+            ctx.beginPath();
+            for (let k = 0; k <= verts; k++) {
+              const a2 = (k / verts) * 6.2832;
+              const rad = rr * (0.72 + hash(cx + k, cy + i, 24) * 0.5);
+              const px2 = bx2 + Math.cos(a2) * rad, py2 = by2 + Math.sin(a2) * rad * 0.62;
+              if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(126,118,104,.92)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(48,40,28,.55)'; ctx.lineWidth = 1.3; ctx.stroke();
+            // lit top edge and a line of shade under the piece
+            ctx.beginPath();
+            ctx.moveTo(bx2 - rr * 0.6, by2 - rr * 0.30);
+            ctx.quadraticCurveTo(bx2, by2 - rr * 0.52, bx2 + rr * 0.6, by2 - rr * 0.30);
+            ctx.strokeStyle = 'rgba(238,232,214,.30)'; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(bx2 - rr * 0.55, by2 + rr * 0.34);
+            ctx.quadraticCurveTo(bx2, by2 + rr * 0.56, bx2 + rr * 0.55, by2 + rr * 0.34);
+            ctx.strokeStyle = 'rgba(34,28,18,.34)'; ctx.lineWidth = 2.0; ctx.stroke();
+          }
+          // and the cracks between them
           ctx.strokeStyle = 'rgba(62,52,38,.20)'; ctx.lineWidth = 1.3;
           ctx.beginPath();
           let px = sx - cell * 0.4, py = sy - cell * 0.2;
@@ -875,8 +888,11 @@ export class Renderer {
     let tbl = this._grainTbl;
     if (!tbl) {
       tbl = this._grainTbl = new Float32Array(65536);
-      let sd = 20261226;
-      for (let i = 0; i < 65536; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; tbl[i] = sd / 0x7fffffff; }
+      let sd = 20261226 >>> 0;
+      for (let i = 0; i < 65536; i++) {
+        sd ^= sd << 13; sd >>>= 0; sd ^= sd >>> 17; sd ^= sd << 5; sd >>>= 0;
+        tbl[i] = sd / 4294967296;
+      }
     }
     const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
     const tt0 = this._t || 0;
