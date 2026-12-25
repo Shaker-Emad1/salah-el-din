@@ -102,6 +102,18 @@ export class Game {
         this.terrain[i] = Math.abs(k) >= wdt ? T.SAND : T.WATER;
       }
     }
+    // drop stray water tiles that touch nothing: they read as errors on the sand
+    const wet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && this.terrain[y * W + x] === T.WATER;
+    const strays = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!wet(x, y)) continue;
+      let n = 0;
+      if (wet(x + 1, y)) n++; if (wet(x - 1, y)) n++;
+      if (wet(x, y + 1)) n++; if (wet(x, y - 1)) n++;
+      if (n < 2) strays.push(y * W + x);
+    }
+    for (const i of strays) this.terrain[i] = T.SAND;
+
     // fords: guaranteed crossings so armies can reach the other side
     for (const frac of [0.3, 0.62, 0.86]) {
       const fy = Math.floor(H * frac);
