@@ -29,8 +29,8 @@ jobs:
       - name: build the web bundle
         run: node scripts/build-www.mjs
 
-      - name: copy the web bundle into the android project
-        run: npx cap copy android
+      - name: sync the web bundle and the generated android files
+        run: npx cap sync android
 
       - name: assemble the debug apk
         working-directory: android
