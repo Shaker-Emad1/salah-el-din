@@ -353,8 +353,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 #buildbar .tabs .tab .tl{font-size:9px}
 @media (max-width:900px),(max-height:430px){
   #buildbar{height:84px;padding:3px 5px}
-  .bcard{flex:1 1 64px;width:auto;height:66px;max-width:104px}
-  .bcard canvas{width:52px;height:32px}
+  .bcard{flex:0 0 auto;width:104px;height:80px;max-width:112px}
+  .bcard canvas{width:72px;height:40px}
+  .bcard .nm{font-size:11.5px}
+  .bcard .cost{font-size:10px;gap:5px}
+  .bcard .hk{font-size:10px}
   #buildbar .tabs .tab{width:46px}
 }
 
@@ -388,7 +391,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 #buildtray{
   position:absolute;z-index:21;
   bottom:calc(66px + env(safe-area-inset-bottom));
-  left:126px;right:126px;
+  left:118px;right:118px;
   transition:opacity .16s ease,transform .16s ease;
 }
 #buildtray.gone{opacity:0;transform:translateY(8px);pointer-events:none}

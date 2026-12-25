@@ -354,9 +354,12 @@ export function drawDecor(ctx, d, time) {
     ctx.fillStyle = '#e8a33a';
     ctx.beginPath(); ctx.moveTo(4.6, -7); ctx.lineTo(6.4, -6.4); ctx.lineTo(4.6, -5.8); ctx.fill();
   } else if (d.type === 'goat') {
-    ctx.fillStyle = '#d9d2c2';
-    ctx.beginPath(); ctx.ellipse(0, -5, 6, 3.6, 0, 0, 6.3); ctx.fill();
-    ctx.beginPath(); ctx.arc(5, -8, 2.4, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#9c8763';
+    ctx.beginPath(); ctx.ellipse(0, -4, 4.6, 2.8, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#8a7550';
+    ctx.beginPath(); ctx.arc(3.8, -6.4, 1.9, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = '#6b5a3c'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-1.5, -2); ctx.lineTo(-1.5, 0); ctx.moveTo(1.5, -2); ctx.lineTo(1.5, 0); ctx.stroke();
   } else if (d.type === 'cart') {
     ctx.fillStyle = '#6b4a28';
     ctx.fillRect(-9, -8, 18, 6);
@@ -365,6 +368,28 @@ export function drawDecor(ctx, d, time) {
     ctx.beginPath(); ctx.arc(6, -1, 3.2, 0, 6.3); ctx.fill();
     ctx.fillStyle = '#c9a24a';
     ctx.fillRect(-7, -11, 14, 3.5);
+  } else if (d.type === 'tent') {
+    // bedouin tent: dark goat-hair cloth on two poles, a rug at the door
+    ctx.fillStyle = '#3c2f20';
+    ctx.beginPath(); ctx.moveTo(-23, 0); ctx.lineTo(-2, -17); ctx.lineTo(20, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a472f';
+    ctx.beginPath(); ctx.moveTo(-23, 0); ctx.lineTo(-2, -17); ctx.lineTo(-1, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#241a10'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-2, -17); ctx.lineTo(-2, 0); ctx.moveTo(9, -7.5); ctx.lineTo(9, 0); ctx.stroke();
+    ctx.fillStyle = '#8c3a2a'; ctx.fillRect(3, -2.5, 13, 3);
+    ctx.fillStyle = '#c9a24a'; ctx.fillRect(3, -2.5, 13, 0.9);
+  } else if (d.type === 'ruin') {
+    // broken wall stubs and a standing column, weathered pale stone
+    ctx.fillStyle = '#c8b48c';
+    ctx.fillRect(-16, -8, 11, 8);
+    ctx.fillRect(-3, -14, 6.5, 14);
+    ctx.fillRect(6, -6, 10, 6);
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
+    ctx.fillRect(-16, -8, 11, 1.6); ctx.fillRect(-3, -14, 6.5, 1.6); ctx.fillRect(6, -6, 10, 1.6);
+    ctx.fillStyle = 'rgba(50,40,28,.42)';
+    ctx.fillRect(-16, -1.4, 11, 1.4); ctx.fillRect(-3, -1.4, 6.5, 1.4); ctx.fillRect(6, -1.4, 10, 1.4);
+    ctx.fillStyle = '#cfc3ad';
+    ctx.fillRect(13, -9, 3, 9);
   } else if (d.type === 'fire') {
     const f = Math.sin(time * 9) * 0.5 + Math.sin(time * 13.7) * 0.3;
     // glow
