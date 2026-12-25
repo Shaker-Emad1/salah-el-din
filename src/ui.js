@@ -93,6 +93,18 @@ export class UI {
       ctx.drawImage(art.img, (cv.width - dw) / 2, cv.height - dh - 1, dw, dh);
       return;
     }
+    // no art for this building yet: a readable glyph, never a grey placeholder shape
+    const glyph = { quarry: '⛏️', market: '⚖️', tower: '🗼', woodcutter: '🪓' }[type];
+    if (glyph) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '36px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      ctx.fillStyle = 'rgba(224,184,98,.95)';
+      ctx.fillText(glyph, cv.width / 2, cv.height * 0.45);
+      ctx.restore();
+      return;
+    }
     const size = BUILDINGS[type].size;
     const scale = type === 'wall' ? 1.5 : type === 'keep' ? 0.62 : 1.0;
     ctx.save();

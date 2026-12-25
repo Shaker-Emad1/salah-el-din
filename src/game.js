@@ -110,7 +110,11 @@ export class Game {
       let n = 0;
       if (wet(x + 1, y)) n++; if (wet(x - 1, y)) n++;
       if (wet(x, y + 1)) n++; if (wet(x, y - 1)) n++;
-      if (n < 2) strays.push(y * W + x);
+      // diagonals count too: a tile hanging off the river corner still reads as a stray
+      let d = 0;
+      if (wet(x + 1, y + 1)) d++; if (wet(x + 1, y - 1)) d++;
+      if (wet(x - 1, y + 1)) d++; if (wet(x - 1, y - 1)) d++;
+      if (n < 2 && d < 3) strays.push(y * W + x);
     }
     for (const i of strays) this.terrain[i] = T.SAND;
 
