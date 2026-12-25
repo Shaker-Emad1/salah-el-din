@@ -8,7 +8,7 @@ import { Art, drawSpriteAt } from './artsprites.js';
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const HEIGHTS = { keep: 62, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28, mill: 30, storage: 18, ironmine: 14, pitchworks: 12, blacksmith: 20 };
+const HEIGHTS = { keep: 46, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 40, wall: 24, gate: 28, mill: 30, storage: 18, ironmine: 14, pitchworks: 12, blacksmith: 20 };
 
 function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
@@ -289,9 +289,11 @@ export function drawBuilding(ctx, b, time, opt = {}) {
 
   switch (t) {
     case 'keep': {
-      // a Crusader castle built from the painted set: curtain wall pieces round
-      // the yard, a gatehouse on the near-right wall and the keep in the middle
-      const S = s, mid = S >> 1;
+      // a 5x5 Crusader keep: one tile of curtain wall all the way round, a 2x2
+      // gatehouse in the middle of the front-right wall, and the keep tower
+      // standing at the back of the yard. No dirt apron: the sand runs right up
+      // to the walls.
+      const S = s;
       const P = (lx, ly) => [cx + (lx - ly) * HW, cy + (lx + ly - S) * HH];
       const piece = (name, lx, ly, tiles, mirror, grow = 1) => {
         const a = Art.sprites && Art.sprites[name];
@@ -307,53 +309,26 @@ export function drawBuilding(ctx, b, time, opt = {}) {
         return true;
       };
 
-      // courtyard floor: packed earth, darker than the sand outside the walls
-      diamond(ctx, cx, cy, S * 0.98, S * 0.98);
-      ctx.fillStyle = '#b3936a'; ctx.fill();
-      ctx.save();
-      diamond(ctx, cx, cy, S * 0.98, S * 0.98); ctx.clip();
-      for (let i = 0; i < 30; i++) {
-        const a = i * 2.399, r = 0.12 + (i % 7) * 0.09;
-        const px = cx + Math.cos(a) * r * S * HW * 0.55;
-        const py = cy + Math.sin(a) * r * S * HH * 0.9;
-        ctx.fillStyle = i % 3 ? 'rgba(150,120,78,.30)' : 'rgba(92,70,42,.26)';
-        ctx.beginPath(); ctx.ellipse(px, py, 10 + (i % 5) * 4, 4 + (i % 3) * 2, a, 0, 6.3); ctx.fill();
+      const g0 = (S >> 1) - 1, g1 = S >> 1;   // the two gate tiles on the SE wall
+
+      // back walls: the NE run as drawn, the NW run mirrored, one tile a piece
+      for (let i = 0; i < S; i++) {
+        piece('w1-wall-intact', i + 0.5, 0, 1, false);
+        piece('w1-wall-intact', 0, i + 0.5, 1, true);
       }
-      const sh = ctx.createLinearGradient(cx, cy - S * HH, cx, cy + S * HH);
-      sh.addColorStop(0, 'rgba(48,34,20,.26)');
-      sh.addColorStop(0.6, 'rgba(48,34,20,.03)');
-      sh.addColorStop(1, 'rgba(48,34,20,.14)');
-      ctx.fillStyle = sh;
-      diamond(ctx, cx, cy, S * 0.98, S * 0.98); ctx.fill();
-      ctx.restore();
 
-      // far walls first: the NE run (as drawn) and the NW run (mirrored)
-      // a run of wall from one corner to the other: a one-tile piece at each
-      // end so the run stops dead on the corner vertex, two-tile pieces between
-      const wallRun = (axis, fixed, from, to, mirror, skip) => {
-        const at = (t, tiles) => (axis === 'x'
-          ? piece('w1-wall-intact', t, fixed, tiles, mirror)
-          : piece('w1-wall-intact', fixed, t, tiles, mirror));
-        at(from + 1, 1);
-        for (let t = from + 1; t + 2 <= to - 1; t += 2) at(t + 2, 2);
-        at(to, 1);
-      };
-      wallRun('x', 0, 0, S, false);
-      wallRun('y', 0, 0, S, true);
+      // the keep tower at the back of the yard
+      piece('10-keep', S >> 1, 1.5, 2.6, false, 1.0);
 
-      // the keep standing in the middle of the yard
-      const kx = mid + 1.5, ky = mid + 1.5;
-      piece('10-keep', kx, ky, 3, false, 1.06);
-
-      // stone corner towers, so the two wall runs meet in a real piece of stone
-
-      // near walls: the SW run, then the SE run with its gatehouse over the middle
-      wallRun('x', S, 0, S, false);
-      wallRun('y', S, 0, S, true);
-      piece('01-castle-gate', S, mid + 2, 4, true, 0.88);
+      // front walls: the SW run, then the SE run broken by the gatehouse
+      for (let i = 0; i < S; i++) {
+        piece('w1-wall-intact', i + 0.5, S, 1, false);
+        if (i !== g0 && i !== g1) piece('w1-wall-intact', S, i + 0.5, 1, true);
+      }
+      piece('01-castle-gate', S, g0 + 1, 2, true, 0.9);
 
       // braziers flanking the gate
-      for (const [bx, by] of [[S - 2.2, mid - 0.4], [S - 2.2, mid + 2.6]]) {
+      for (const [bx, by] of [[S - 1.3, g0 - 0.3], [S - 1.3, g1 + 1.3]]) {
         const px = cx + (bx - by) * HW, py = cy + (bx + by - S) * HH;
         const f = 0.6 + Math.sin(time * 7 + bx * 3) * 0.25;
         const g = ctx.createRadialGradient(px, py - 6, 0, px, py - 6, 15);

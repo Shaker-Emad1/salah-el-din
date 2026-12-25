@@ -675,18 +675,18 @@ export class Renderer {
               const a1 = hash(cx * 3 + i, cy, 6), a2 = hash(cx, cy * 5 + i, 7);
               const r = 1.0 + Math.pow(hash(i, cx + cy, 8), 2.2) * 7.5;
               const px = cxr + (a1 - 0.5) * cell * 0.42, py = cyr + (a2 - 0.5) * cell * 0.42;
-              ctx.fillStyle = 'rgba(112,90,58,.32)';
+              ctx.fillStyle = 'rgba(150,124,90,.17)';
               ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
-              ctx.fillStyle = 'rgba(232,214,178,.22)';
+              ctx.fillStyle = 'rgba(240,226,196,.20)';
               ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.62, 0, 6.3); ctx.fill();
             }
           }
           if (hash(cx, cy, 42) > 0.86) {
             const px = sx + (hash(cx, cy, 43) - 0.5) * cell, py = sy + (hash(cx, cy, 44) - 0.5) * cell;
             const r = 2 + hash(cx, cy, 45) * 5;
-            ctx.fillStyle = 'rgba(112,90,58,.30)';
+            ctx.fillStyle = 'rgba(150,124,90,.16)';
             ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
-            ctx.fillStyle = 'rgba(232,214,178,.20)';
+            ctx.fillStyle = 'rgba(240,226,196,.18)';
             ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.6, 0, 6.3); ctx.fill();
           }
         } else if (b === 2) {

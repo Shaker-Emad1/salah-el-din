@@ -11,7 +11,7 @@ export const T = { GRASS: 0, DIRT: 1, SAND: 2, WATER: 3, TREE: 4, ROCK: 5, BUSH:
 const BLOCK_TERRAIN = { 3: 1, 4: 1, 5: 1 };
 
 export const BUILDINGS = {
-  keep:       { name: 'القلعة', size: 8, hp: 6000, cost: {}, cat: 'castle', courtyard: true, desc: 'قلعة بسور وأبراج وفناء جوّاها، لو وقعت خسرت.' },
+  keep:       { name: 'القلعة', size: 5, hp: 6000, cost: {}, cat: 'castle', courtyard: true, desc: 'قلعة بسور وأبراج وفناء جوّاها، لو وقعت خسرت.' },
   house:      { name: 'البيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'home', pop: 6, gold: 0.10, build: 8, desc: 'سكان أكتر وضريبة ذهب' },
   farm:       { name: 'المزرعة', fem: true, size: 3, hp: 320, cost: { wood: 15 }, cat: 'eco', jobs: 2, jobKind: 'field', build: 9, desc: 'فلاحين بيزرعوا الأكل' },
   woodcutter: { name: 'الحطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'بيقطع الشجر ويجيب خشب' },
@@ -30,14 +30,13 @@ export const BUILDINGS = {
   pitchditch: { name: 'خندق القار', size: 1, hp: 200, cost: { wood: 6, pitch: 10 }, cat: 'def', build: 3, ditch: true, passable: true, burn: 12, burnDmg: 16, refill: 8, desc: 'خندق مليان قار: ولّعه والعساكر اللي تعدّي عليه بتحترق' }
 };
 
-// inside the castle footprint: 1 = wall or keep, 0 = open courtyard.
-// the gate sits in the middle of the front-right wall so armies can march out.
+// inside the castle footprint: 1 = wall, 0 = open yard.
+// a 5x5 keep: one tile of curtain wall all round, a 2-tile gatehouse in the
+// middle of the front-right wall, and the yard open so armies can march out.
 const castleMask = (lx, ly, s) => {
   const gate = lx === s - 1 && (ly === (s >> 1) - 1 || ly === (s >> 1));
   if (gate) return false;
-  if (lx === 0 || ly === 0 || lx === s - 1 || ly === s - 1) return true;
-  const kx = (s >> 1) - 1, ky = 1;
-  return lx >= kx && lx <= kx + 2 && ly >= ky && ly <= ky + 2;
+  return lx === 0 || ly === 0 || lx === s - 1 || ly === s - 1;
 };
 BUILDINGS.keep.blockMask = castleMask;
 
@@ -426,20 +425,21 @@ export class Game {
       }
     }
 
-    // decorative dirt around bases
+    // no dirt disc round the bases any more: it read as a flat beige carpet
+    // under the castle. A few worn scuffs right against the walls, nothing more.
     for (const [bx, by] of this.bases) {
-      for (let y = by - 8; y <= by + 8; y++) for (let x = bx - 8; x <= bx + 8; x++) {
+      for (let y = by - 6; y <= by + 8; y++) for (let x = bx - 6; x <= bx + 8; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const i = y * W + x;
-        const d = dist(x, y, bx, by);
-        if (this.terrain[i] === T.GRASS && d < 7 && rng.chance(0.45 - d * 0.04)) this.terrain[i] = T.DIRT;
+        const d = dist(x, y, bx + 2.5, by + 2.5);
+        if (this.terrain[i] === T.GRASS && d < 4.2 && rng.chance(0.30 - d * 0.05)) this.terrain[i] = T.DIRT;
       }
     }
   }
 
   nearBase(x, y, r) {
     for (const [bx, by] of (this.bases || [])) {
-      if (dist(x, y, bx + 4, by + 4) < r + 5) return true;
+      if (dist(x, y, bx + 2.5, by + 2.5) < r + 4) return true;
     }
     return false;
   }
@@ -498,9 +498,9 @@ export class Game {
       add('fire', cx - 0.4, cy + 0.2, 0);
       add('cart', cx + 1.5, cy + 1.2, 0);
     };
-    // every keep is 8x8 now: the yard life goes in the open courtyard in front
-    // of the keep, where the camera is looking
-    for (const [bx, by] of this.bases) yard(bx + 4.0, by + 5.6);
+    // every keep is 5x5: the yard life sits just in front of the gate, where
+    // the camera is looking, not inside the walls
+    for (const [bx, by] of this.bases) yard(bx + 2.6, by + 4.6);
   }
 
   // ---------------- buildings ----------------
