@@ -1,0 +1,48 @@
+{
+ "unit": "archer",
+ "directions": [
+  "front",
+  "frontleft",
+  "left",
+  "backleft",
+  "back",
+  "backright",
+  "right",
+  "frontright"
+ ],
+ "walk": {
+  "file_96": "ar-walk6-96.png",
+  "file_64": "ar-walk6-64.png",
+  "cell": [
+   96,
+   96
+  ],
+  "frames": 6,
+  "frame_order": [
+   "contact left leg forward",
+   "recoil",
+   "passing, left foot planted",
+   "contact right leg forward",
+   "recoil",
+   "passing, right foot planted"
+  ]
+ },
+ "attack": {
+  "file_96": "ar-attack4-96.png",
+  "file_64": "ar-attack4-64.png",
+  "cell": [
+   96,
+   96
+  ],
+  "frames": 4,
+  "frame_order": [
+   "drawing, string to cheek",
+   "full draw",
+   "release, arrow gone",
+   "lowering the bow"
+  ]
+ },
+ "anchor": "feet on the ground line 6px above the bottom of each cell; character centred horizontally",
+ "source_poses": "poses-256/: a,b,c,d = walk poses; e,f,g,h = attack poses",
+ "transparent": true
+}
