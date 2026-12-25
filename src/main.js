@@ -71,6 +71,9 @@ async function boot() {
     renderer.centerOn(kp ? kp.gx + 1 : 9, kp ? kp.gy + 2 : 45);
   }
   requestAnimationFrame(loop);
+  // paint the HUD once straight away, so the start screen already shows the
+  // real economy and a drawn minimap instead of zeros and an empty box
+  setTimeout(() => { try { ui.refresh(0, 0); } catch (e) { } }, 120);
 }
 
 function endGame(result) {

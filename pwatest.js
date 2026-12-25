@@ -39,8 +39,22 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     online: navigator.onLine
   }));
   console.log('offline', JSON.stringify(offline));
-  await p.evaluate(() => { document.getElementById('start').classList.add('gone'); document.body.classList.add('playing'); window.__r.centerOn(23,41); });
-  await sleep(1200);
+  // start the game the way a player does, so the HUD and minimap are live
+  await p.click('#btn-play').catch(() => {});
+  await sleep(2500);
+  await p.evaluate(() => window.__r.centerOn(23,41));
+  await sleep(800);
+  const hud = await p.evaluate(() => ({
+    wood: document.querySelector('#res-wood b').textContent,
+    stone: document.querySelector('#res-stone b').textContent,
+    food: document.querySelector('#res-food b').textContent,
+    gold: document.querySelector('#res-gold b').textContent,
+    iron: document.querySelector('#res-iron b').textContent,
+    pitch: document.querySelector('#res-pitch b').textContent,
+    pop: document.querySelector('#res-pop b').textContent,
+    mmPixels: (() => { const c = document.getElementById('minimap'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; })()
+  }));
+  console.log('hud', JSON.stringify(hud));
   await p.screenshot({ path: '/downloads/pwa_offline.png' });
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
