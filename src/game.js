@@ -11,7 +11,7 @@ export const T = { GRASS: 0, DIRT: 1, SAND: 2, WATER: 3, TREE: 4, ROCK: 5, BUSH:
 const BLOCK_TERRAIN = { 3: 1, 4: 1, 5: 1 };
 
 export const BUILDINGS = {
-  keep:       { name: 'الحصن', size: 4, hp: 3000, cost: {}, cat: 'castle', desc: 'قلب مملكتك، لو وقع خسرت.' },
+  keep:       { name: 'القلعة', size: 8, hp: 6000, cost: {}, cat: 'castle', courtyard: true, desc: 'قلعة بسور وأبراج وفناء جوّاها، لو وقعت خسرت.' },
   house:      { name: 'البيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'home', pop: 6, gold: 0.10, build: 8, desc: 'سكان أكتر وضريبة ذهب' },
   farm:       { name: 'المزرعة', fem: true, size: 3, hp: 320, cost: { wood: 15 }, cat: 'eco', jobs: 2, jobKind: 'field', build: 9, desc: 'فلاحين بيزرعوا الأكل' },
   woodcutter: { name: 'الحطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'بيقطع الشجر ويجيب خشب' },
@@ -29,6 +29,17 @@ export const BUILDINGS = {
   gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'def', build: 6, desc: 'سور بيعدي منه جيشك' },
   pitchditch: { name: 'خندق القار', size: 1, hp: 200, cost: { wood: 6, pitch: 10 }, cat: 'def', build: 3, ditch: true, passable: true, burn: 12, burnDmg: 16, refill: 8, desc: 'خندق مليان قار: ولّعه والعساكر اللي تعدّي عليه بتحترق' }
 };
+
+// inside the castle footprint: 1 = wall or keep, 0 = open courtyard.
+// the gate sits in the middle of the front-right wall so armies can march out.
+const castleMask = (lx, ly, s) => {
+  const gate = lx === s - 1 && (ly === (s >> 1) - 1 || ly === (s >> 1));
+  if (gate) return false;
+  if (lx === 0 || ly === 0 || lx === s - 1 || ly === s - 1) return true;
+  const kx = (s >> 1) - 1, ky = 1;
+  return lx >= kx && lx <= kx + 2 && ly >= ky && ly <= ky + 2;
+};
+BUILDINGS.keep.blockMask = castleMask;
 
 export const UNITS = {
   peasant: { name: 'الفلاح', hp: 26, speed: 1.55, dmg: 2, range: 0.9, rate: 1.2, pop: 1, cost: {} },
@@ -300,11 +311,13 @@ export class Game {
     }
     for (let k = 0; k < this.buildings.length; k++) {
       const b = this.buildings[k];
-      const passable = !!(BUILDINGS[b.type] && BUILDINGS[b.type].passable);
+      const def = BUILDINGS[b.type] || {};
+      const passable = !!def.passable;
       for (let y = b.gy; y < b.gy + b.size; y++) for (let x = b.gx; x < b.gx + b.size; x++) {
         if (!this.inBounds(x, y)) continue;
         const i = this.idx(x, y);
-        if (!passable) this.blocked[i] = 1;
+        const solid = passable ? false : (def.blockMask ? def.blockMask(x - b.gx, y - b.gy, b.size) : true);
+        if (solid) this.blocked[i] = 1;
         this.bIndex[i] = k;
       }
     }
@@ -373,14 +386,18 @@ export class Game {
       if (!this.inBounds(x, y)) return false;
       const i = this.idx(x, y);
       if (BLOCK_TERRAIN[this.terrain[i]]) return false;
-      if (this.bIndex[i] >= 0) return false;
+      if (this.blocked[i]) return false;                 // walls, other buildings, water
     }
     // margin of one tile keeps buildings from touching; ditches are the
     // exception, they chain together into one long trench
     if (BUILDINGS[type].ditch) return true;
     for (let y = gy - 1; y <= gy + s; y++) for (let x = gx - 1; x <= gx + s; x++) {
       if (!this.inBounds(x, y)) continue;
-      if (this.bIndex[this.idx(x, y)] >= 0) return false;
+      const k = this.bIndex[this.idx(x, y)];
+      if (k < 0) continue;
+      const ob = this.buildings[k];
+      if (ob && BUILDINGS[ob.type] && BUILDINGS[ob.type].courtyard) continue;   // the castle's own ground
+      return false;
     }
     return true;
   }

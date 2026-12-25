@@ -3,11 +3,12 @@
 // ---------------------------------------------------------------
 import { TILE_W, TILE_H, Assets, clamp } from './util.js';
 import { diamond, poly, drawFlames } from './sprites.js';
+import { Art, drawSpriteAt } from './artsprites.js';
 
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const HEIGHTS = { keep: 52, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28, mill: 30, storage: 18, ironmine: 14, pitchworks: 12, blacksmith: 20 };
+const HEIGHTS = { keep: 62, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28, mill: 30, storage: 18, ironmine: 14, pitchworks: 12, blacksmith: 20 };
 
 function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
@@ -179,6 +180,97 @@ function crenels(ctx, cx, cy, wT, dT, y, col = '#d3c7ae', dark = '#a89c84') {
   }
 }
 
+// a prism from any four base points (screen space): the top face plus the
+// faces that look at the camera. Castle walls are not axis-aligned boxes.
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// a vertical wall face between two ground points, filled with ashlar courses
+function stoneFace(ctx, a, b, h, o = {}) {
+  const x0 = Math.min(a[0], b[0]) - 1, x1 = Math.max(a[0], b[0]) + 1;
+  const yT = Math.min(a[1], b[1]) - h - 1, yB = Math.max(a[1], b[1]) + 1;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(a[0], a[1] + 1); ctx.lineTo(a[0], a[1] - h);
+  ctx.lineTo(b[0], b[1] - h); ctx.lineTo(b[0], b[1] + 1);
+  ctx.closePath(); ctx.clip();
+  const g = ctx.createLinearGradient(0, yT, 0, yB);
+  g.addColorStop(0, o.hi || '#d3bf9b');
+  g.addColorStop(0.5, o.mid || '#b8a37e');
+  g.addColorStop(1, o.lo || '#8f7a58');
+  ctx.fillStyle = g; ctx.fillRect(x0, yT, x1 - x0, yB - yT);
+  const rowH = o.rowH || 7, bw = o.blockW || 16, seed = o.seed || 1;
+  for (let r = 0, y = yB + rowH; y > yT - rowH; r++, y -= rowH) {
+    const off = (r % 2) * bw * 0.5;
+    for (let x = x0 - bw + off; x < x1 + bw; x += bw) {
+      const k = hash2(Math.round(x / bw) + seed * 7.3, r * 1.7 + seed);
+      if (k > 0.74) { ctx.fillStyle = 'rgba(124,104,76,.16)'; ctx.fillRect(x, y - rowH, bw, rowH); }
+      else if (k < 0.15) { ctx.fillStyle = 'rgba(255,248,226,.14)'; ctx.fillRect(x, y - rowH, bw, rowH); }
+    }
+    ctx.strokeStyle = 'rgba(104,88,64,.24)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    for (let x = x0 - bw + off; x < x1 + bw; x += bw) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - rowH); ctx.stroke();
+    }
+  }
+  const gb = ctx.createLinearGradient(0, yB - h * 0.34, 0, yB);
+  gb.addColorStop(0, 'rgba(58,44,28,0)');
+  gb.addColorStop(1, 'rgba(58,44,28,.26)');
+  ctx.fillStyle = gb; ctx.fillRect(x0, yB - h, x1 - x0, h);
+  ctx.fillStyle = 'rgba(150,112,64,.10)';
+  ctx.fillRect(x0, yT, x1 - x0, yB - yT);
+  ctx.restore();
+}
+
+// a walkway top: flagstones in screen space
+function stoneTop(ctx, pts, o = {}) {
+  poly(ctx, pts, o.top || '#c2ad87');
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.clip();
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const cw = 9, ch = 6, seed = o.seed || 0;
+  for (let y = y0; y < y1; y += ch) {
+    for (let x = x0; x < x1; x += cw) {
+      const k = hash2(Math.round(x / cw), Math.round(y / ch) + seed);
+      if (k > 0.6) { ctx.fillStyle = 'rgba(120,102,76,' + (0.05 + k * 0.13).toFixed(3) + ')'; ctx.fillRect(x, y, cw, ch); }
+      else if (k < 0.2) { ctx.fillStyle = 'rgba(255,250,232,.12)'; ctx.fillRect(x, y, cw, ch); }
+    }
+  }
+  ctx.strokeStyle = 'rgba(104,88,64,.16)'; ctx.lineWidth = 1;
+  for (let y = y0; y < y1; y += ch) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(150,112,64,.08)';
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+}
+
+function prism(ctx, quad, h, top, side, dy = 0, o = {}) {
+  const b = quad.map((q) => [q[0], q[1] + dy]);
+  const t = quad.map((q) => [q[0], q[1] - h + dy]);
+  const cym = (b[0][1] + b[1][1] + b[2][1] + b[3][1]) / 4;
+  for (let i = 0; i < 4; i++) {
+    const a = b[i], c = b[(i + 1) % 4];
+    if ((a[1] + c[1]) / 2 <= cym) continue;      // back-facing edge, hidden
+    if (o.stone) stoneFace(ctx, a, c, h, { ...o, seed: (o.seed || 1) + i * 3 });
+    else poly(ctx, [a, c, [c[0], c[1] - h], [a[0], a[1] - h]], side);
+    ctx.strokeStyle = 'rgba(38,28,16,.20)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0], a[1] - h); ctx.stroke();
+  }
+  if (o.stone) stoneTop(ctx, t, o);
+  else poly(ctx, t, top);
+  ctx.strokeStyle = 'rgba(255,244,214,.30)'; ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(t[0][0], t[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(t[i][0], t[i][1]);
+  ctx.closePath(); ctx.stroke();
+}
+
 export function drawBuilding(ctx, b, time, opt = {}) {
   const s = b.size;
   const cx = b.cx, cy = b.cy;
@@ -197,46 +289,67 @@ export function drawBuilding(ctx, b, time, opt = {}) {
 
   switch (t) {
     case 'keep': {
-      const wallH = 26, towerH = H;
-      // curtain walls along the two front edges
-      const w = s * HW, h = s * HH;
-      // left wall segment
-      isoBox(ctx, cx - w / 2 + s * 0.22, cy + s * 0.02, s * 0.3, s * 0.72, wallH, { left: '#9b9080', right: '#b6ab97', top: '#c6bba5', rows: 4 });
-      // right wall segment
-      isoBox(ctx, cx + s * 0.24, cy - s * 0.0, s * 0.72, s * 0.3, wallH, { left: '#9b9080', right: '#b6ab97', top: '#c6bba5', rows: 4 });
-      crenels(ctx, cx - w / 2 + s * 0.22, cy + s * 0.02 - wallH, s * 0.3, s * 0.72, 0);
-      crenels(ctx, cx + s * 0.24, cy - wallH, s * 0.72, s * 0.3, 0);
-      // corner towers
-      for (const [dx, dy, sc] of [[-0.62, 0.62, 0.36], [0.62, 0.62, 0.34], [0.62, -0.62, 0.32]]) {
-        const tx = cx + dx * w * 0.72, ty = cy + dy * h * 0.72;
-        isoBox(ctx, tx, ty, s * sc, s * sc, wallH + 14, { left: '#948a79', right: '#b0a591', top: '#c1b6a0', rows: 6 });
-        crenels(ctx, tx, ty - wallH - 14, s * sc, s * sc, 0, '#d8ccb2', '#ab9f86');
+      // a Crusader castle built from the painted set: curtain wall pieces round
+      // the yard, a gatehouse on the near-right wall and the keep in the middle
+      const S = s, mid = S >> 1;
+      const P = (lx, ly) => [cx + (lx - ly) * HW, cy + (lx + ly - S) * HH];
+      const piece = (name, lx, ly, tiles, mirror, grow = 1) => {
+        const a = Art.sprites && Art.sprites[name];
+        if (!a) return false;
+        const p = P(lx, ly);
+        const w = tiles * TILE_W * grow;
+        const sc = w / a.w, dw = a.w * sc, dh = a.h * sc;
+        if (!mirror) { ctx.drawImage(a.img, p[0] - dw / 2, p[1] - dh, dw, dh); return true; }
+        ctx.save();
+        ctx.translate(p[0], p[1]); ctx.scale(-1, 1);
+        ctx.drawImage(a.img, -dw / 2, -dh, dw, dh);
+        ctx.restore();
+        return true;
+      };
+
+      // courtyard floor: packed earth, darker than the sand outside the walls
+      diamond(ctx, cx, cy, S * 0.98, S * 0.98);
+      ctx.fillStyle = '#b3936a'; ctx.fill();
+      ctx.save();
+      diamond(ctx, cx, cy, S * 0.98, S * 0.98); ctx.clip();
+      for (let i = 0; i < 30; i++) {
+        const a = i * 2.399, r = 0.12 + (i % 7) * 0.09;
+        const px = cx + Math.cos(a) * r * S * HW * 0.55;
+        const py = cy + Math.sin(a) * r * S * HH * 0.9;
+        ctx.fillStyle = i % 3 ? 'rgba(150,120,78,.30)' : 'rgba(92,70,42,.26)';
+        ctx.beginPath(); ctx.ellipse(px, py, 10 + (i % 5) * 4, 4 + (i % 3) * 2, a, 0, 6.3); ctx.fill();
       }
-      // central keep tower
-      const ty2 = cy - 4;
-      isoBox(ctx, cx, ty2, s * 0.52, s * 0.52, towerH, { left: '#9d9280', right: '#bcb09a', top: '#cabfa8', rows: 7, tileW: 13 });
-      crenels(ctx, cx, ty2 - towerH, s * 0.52, s * 0.52, 0, '#ded2b8', '#b0a48c');
-      // gate at the front corner
-      ctx.fillStyle = '#2b1e12';
-      ctx.beginPath();
-      const dx0 = cx + 2, dy0 = cy + s * HH * 0.42;
-      ctx.moveTo(dx0 - 8, dy0); ctx.lineTo(dx0 - 8, dy0 - 15);
-      ctx.quadraticCurveTo(dx0, dy0 - 25, dx0 + 8, dy0 - 15);
-      ctx.lineTo(dx0 + 8, dy0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.6; ctx.stroke();
-      // banners + flags
-      flag(ctx, cx - 16, ty2 - towerH - 2, time, '#c8442f');
-      flag(ctx, cx + 16, ty2 - towerH - 2, time + 1.1, '#e0b862');
-      // braziers
-      for (const [bx, by] of [[-0.66, 0.66], [0.66, 0.66]]) {
-        const px = cx + bx * w * 0.72, py = cy + by * h * 0.72 - wallH - 16;
+      const sh = ctx.createLinearGradient(cx, cy - S * HH, cx, cy + S * HH);
+      sh.addColorStop(0, 'rgba(48,34,20,.26)');
+      sh.addColorStop(0.6, 'rgba(48,34,20,.03)');
+      sh.addColorStop(1, 'rgba(48,34,20,.14)');
+      ctx.fillStyle = sh;
+      diamond(ctx, cx, cy, S * 0.98, S * 0.98); ctx.fill();
+      ctx.restore();
+
+      // far walls first: the NE run (as drawn) and the NW run (mirrored)
+      for (let i = 0; i + 2 <= S; i += 2) piece('w1-wall-intact', i + 2, 0, 2, false);
+      for (let j = 0; j + 2 <= S; j += 2) piece('w1-wall-intact', 0, j + 2, 2, true);
+
+      // the keep standing in the middle of the yard
+      const kx = mid + 1.5, ky = mid + 1.5;
+      piece('10-keep', kx, ky, 3, false, 1.06);
+
+      // near walls: the SW run, then the SE run with its gatehouse over the middle
+      for (let i = 0; i + 2 <= S; i += 2) piece('w1-wall-intact', i + 2, S, 2, false);
+      for (let j = 0; j + 2 <= S; j += 2) piece('w1-wall-intact', S, j + 2, 2, true);
+      piece('01-castle-gate', S, mid + 2, 4, true, 0.88);
+
+      // braziers flanking the gate
+      for (const [bx, by] of [[S - 2.2, mid - 0.4], [S - 2.2, mid + 2.6]]) {
+        const px = cx + (bx - by) * HW, py = cy + (bx + by - S) * HH;
         const f = 0.6 + Math.sin(time * 7 + bx * 3) * 0.25;
-        const g = ctx.createRadialGradient(px, py, 0, px, py, 14);
-        g.addColorStop(0, `rgba(255,180,70,${0.5 * f})`);
+        const g = ctx.createRadialGradient(px, py - 6, 0, px, py - 6, 15);
+        g.addColorStop(0, 'rgba(255,180,70,' + (0.5 * f) + ')');
         g.addColorStop(1, 'rgba(255,150,50,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 14, 0, 6.3); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py - 6, 15, 0, 6.3); ctx.fill();
         ctx.fillStyle = '#ffca5e';
-        ctx.beginPath(); ctx.ellipse(px, py, 2.2, 3.4 * f + 1.4, 0, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(px, py - 6, 2.2, 3.4 * f + 1.4, 0, 0, 6.3); ctx.fill();
       }
       break;
     }

@@ -592,6 +592,7 @@ export class Renderer {
         }
       } else if (it.kind === 'building') {
         if (!it.b.done) drawBuilding(ctx, it.b, time);
+        else if (it.b.type === 'keep') drawBuilding(ctx, it.b, time);   // the castle is drawn, not a sprite
         else if (!drawBuildingSprite(ctx, it.b, time)) drawBuilding(ctx, it.b, time);
         else if (it.b.hp < it.b.maxHp) drawHpBar(ctx, it.b, it.x, it.y, it.b.size);
       } else if (it.kind === 'unit') {
