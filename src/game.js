@@ -362,8 +362,9 @@ export class Game {
       add('fire', cx - 1.1, cy + 1.3, 0);
       add('cart', cx + 1.7, cy + 1.7, 0);
     };
-    yard(7, 44);      // the player's keep sits at 5,42 with a 4x4 footprint
-    yard(46, 7);      // the northern keep
+    // every keep is 8x8 now: the yard life goes in the open courtyard in front
+    // of the keep, where the camera is looking
+    for (const [bx, by] of this.bases) yard(bx + 5.2, by + 6.1);
   }
 
   // ---------------- buildings ----------------
