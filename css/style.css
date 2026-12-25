@@ -456,3 +456,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
   -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0) 0,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
   mask-image:linear-gradient(90deg,rgba(0,0,0,0) 0,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
 }
+
+/* the tray itself is smaller now: shorter cards, tighter frame, closer to the bar */
+#buildtray{bottom:calc(60px + env(safe-area-inset-bottom))}
+#buildtray .items{padding:4px;gap:4px;border-radius:10px}
+#buildtray .items .bcard{width:66px;height:72px;max-width:66px;padding:2px 2px 1px;border-radius:6px}
+#buildtray .items .bcard canvas{width:48px;height:26px}
+#buildtray .items .bcard .nm{font-size:9.5px;line-height:1.05}
+#buildtray .items .bcard .cost{font-size:8px;gap:1px 3px;line-height:1.1}
+#buildtray .items .bcard .hk{font-size:8px;top:1px;left:3px}
