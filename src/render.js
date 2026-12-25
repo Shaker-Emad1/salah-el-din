@@ -478,7 +478,9 @@ export class Renderer {
         for (let i = 0; i < 65536; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; tbl[i] = sd / 0x7fffffff; }
       }
       const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
+      let qPrev = -1;
       for (let py = 0; py < oh; py++) {
+        qPrev = -1;
         const sy = (py + 0.5) * OSD;
         const wy = (sy - chh / 2) / z + camY;
         for (let px = 0; px < ow; px++) {
@@ -503,7 +505,12 @@ export class Renderer {
           // no gradient between regions: the band value is nudged per pixel by a
           // world-locked random, so the seam between two regions breaks into a ragged
           // 2-3px dither along the real contour instead of a soft wash
-          const q = Math.max(0, Math.min(1, bt / 3.6)) * NB + (gr(px2, py2) - 0.5) * 0.022;
+          const qRaw = Math.max(0, Math.min(1, bt / 3.6)) * NB;
+          // the dither only needs to be as wide as the local slope: a shallow slope
+          // would otherwise smear the seam over dozens of pixels
+          const slope = qPrev < 0 ? 0.02 : Math.abs(qRaw - qPrev);
+          qPrev = qRaw;
+          const q = qRaw + (gr(px2, py2) - 0.5) * Math.max(0.004, Math.min(0.05, slope * 1.4));
           const k = Math.max(0, Math.min(NB - 1, Math.floor(q)));
           const fr = q - k;
           const inBorder = fr < 0.5 ? fr < 0.08 : fr > 0.92;
@@ -790,79 +797,106 @@ export class Renderer {
     // makes is a soft edge and never a diamond staircase of its own
 
 
-    // 3. sand halo
-    const sand = layer('_wsa');
-    sand.fillStyle = 'rgba(120,94,62,.92)'; sand.fillRect(0, 0, w, h);
-    sand.globalCompositeOperation = 'destination-in';
-    sand.drawImage(this._ws, 0, 0);
-    sand.globalCompositeOperation = 'source-over';
+    // 3. damp rim: a dark band just outside the water, so the shore never picks up
+    // the pale colour of whatever region happens to sit beside it
+    const rim = layer('_wsa');
+    rim.fillStyle = 'rgba(96,74,48,.85)'; rim.fillRect(0, 0, w, h);
+    rim.globalCompositeOperation = 'destination-in';
+    rim.drawImage(this._ws, 0, 0);
+    rim.globalCompositeOperation = 'destination-out';
+    rim.drawImage(this._wb, 0, 0);
+    rim.globalCompositeOperation = 'source-over';
 
-    // 4. water: texture + teal, cut to the tight blurred mask
+    // 4. water: depth gradient, a broken foam line on the shore, one slow swell.
+    // Built pixel by pixel from a distance field instead of a tiled texture, so there
+    // is no repeat to see and the middle of a lake reads deeper than its edge.
     const wg = layer('_ww');
-    const tex = Assets.tileCanvas && Assets.tileCanvas.water;
-    if (tex) {
-      // two passes at unrelated scales: one tiled texture shows its grid, two
-      // overlapping at different sizes only leave an interference, no repeat
-      const passes = [[Math.max(46, tex.width * z * 1.05), 0.52, 0],
-                      [Math.max(27, tex.width * z * 0.47), 0.44, 1]];
-      for (const [step, al, off] of passes) {
-        wg.globalAlpha = al;
-        let sx0 = ((((ox - x0) % step) + step) % step) - step + off * step * 0.37;
-        const sy0 = ((((oy - y0) % step) + step) % step) - step + off * step * 0.61;
-        for (let yy = sy0; yy < h; yy += step) {
-          for (let xx = sx0; xx < w; xx += step) wg.drawImage(tex, xx, yy, step, step);
+    const SS2 = 2;
+    const qw = Math.max(2, Math.ceil(w / SS2)), qh = Math.max(2, Math.ceil(h / SS2));
+    const wimg = wg.createImageData(qw, qh);
+    const wd = wimg.data;
+    const mdata = bg.getImageData(0, 0, w, h).data;
+    // distance to the nearest shore, flooded in from the mask edge, in device px
+    const dist = new Float32Array(qw * qh);
+    const big = 999;
+    for (let i = 0; i < qw * qh; i++) dist[i] = big;
+    for (let y = 0; y < qh; y++) {
+      for (let x = 0; x < qw; x++) {
+        const mx = Math.min(w - 1, x * SS2), my = Math.min(h - 1, y * SS2);
+        if (mdata[(my * w + mx) * 4 + 3] < 90) dist[y * qw + x] = 0;
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < qh; y++) {
+        for (let x = 0; x < qw; x++) {
+          const i = y * qw + x;
+          if (dist[i] === 0) continue;
+          let d = dist[i];
+          if (x > 0 && dist[i - 1] + SS2 < d) d = dist[i - 1] + SS2;
+          if (x < qw - 1 && dist[i + 1] + SS2 < d) d = dist[i + 1] + SS2;
+          if (y > 0 && dist[i - qw] + SS2 < d) d = dist[i - qw] + SS2;
+          if (y < qh - 1 && dist[i + qw] + SS2 < d) d = dist[i + qw] + SS2;
+          dist[i] = d;
         }
       }
-      wg.globalAlpha = 0.62; wg.fillStyle = '#2f6b74'; wg.fillRect(0, 0, w, h); wg.globalAlpha = 1;
-      // one big slow swell crossing the water, instead of a repeating pattern
-      const tt = this._t || 0;
-      for (let i = 0; i < 3; i++) {
-        const ph = ((tt * 0.035 + i / 3) % 1);
-        const yy = ph * (h + 340) - 170;
-        wg.globalAlpha = 0.05 + 0.04 * Math.sin(ph * 3.14);
-        wg.fillStyle = '#d8efe8';
-        wg.beginPath();
-        wg.ellipse(w * (0.5 + 0.10 * Math.sin(tt * 0.06 + i * 2.1)), yy, w * 0.62, 22 + i * 8, 0, 0, 6.3);
-        wg.fill();
+      for (let y = qh - 1; y >= 0; y--) {
+        for (let x = qw - 1; x >= 0; x--) {
+          const i = y * qw + x;
+          if (dist[i] === 0) continue;
+          let d = dist[i];
+          if (x > 0 && dist[i - 1] + SS2 < d) d = dist[i - 1] + SS2;
+          if (x < qw - 1 && dist[i + 1] + SS2 < d) d = dist[i + 1] + SS2;
+          if (y > 0 && dist[i - qw] + SS2 < d) d = dist[i - qw] + SS2;
+          if (y < qh - 1 && dist[i + qw] + SS2 < d) d = dist[i + qw] + SS2;
+          dist[i] = d;
+        }
       }
-      wg.globalAlpha = 1;
-    } else {
-      wg.fillStyle = '#33676f'; wg.fillRect(0, 0, w, h);
     }
-    wg.globalCompositeOperation = 'destination-in';
-    wg.drawImage(this._wb, 0, 0);
-    wg.globalCompositeOperation = 'source-over';
-
-    // 5. dither: a 2px noise band just outside the shore, in water colour, so the
-    // coastline breaks up into pixels instead of ending on a smooth airbrush fade
-    if (!this._dith) {
-      const d = document.createElement('canvas');
-      d.width = 64; d.height = 64;
-      const dg = d.getContext('2d');
-      const im = dg.createImageData(64, 64);
-      for (let i = 0; i < 64 * 64; i++) {
-        const on = Math.random() < 0.5 ? 255 : 0;
-        im.data[i * 4] = 46; im.data[i * 4 + 1] = 96; im.data[i * 4 + 2] = 104;
-        im.data[i * 4 + 3] = on;
+    let tbl = this._grainTbl;
+    if (!tbl) {
+      tbl = this._grainTbl = new Float32Array(65536);
+      let sd = 20261226;
+      for (let i = 0; i < 65536; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; tbl[i] = sd / 0x7fffffff; }
+    }
+    const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
+    const tt0 = this._t || 0;
+    const DEEP = [24, 62, 70], SHAL = [78, 138, 140], FOAM = [214, 236, 228];
+    for (let y = 0; y < qh; y++) {
+      for (let x = 0; x < qw; x++) {
+        const i = y * qw + x;
+        const mx = Math.min(w - 1, x * SS2), my = Math.min(h - 1, y * SS2);
+        const a = mdata[(my * w + mx) * 4 + 3];
+        const o = i * 4;
+        if (a < 8) { wd[o + 3] = 0; continue; }
+        const d = dist[i];
+        const t = Math.max(0, Math.min(1, d / 64));
+        const k = t * t * (3 - 2 * t);
+        const wx2 = (x0 + mx - ox) / z, wy2 = (y0 + my - oy) / z;
+        // one slow swell crossing the body, plus a little grain
+        const swell = Math.sin(wy2 * 0.055 + wx2 * 0.028 + tt0 * 0.35) * 7;
+        const gr2 = (gr(Math.floor(wx2 / 5), Math.floor(wy2 / 5)) - 0.5) * 9;
+        let r = DEEP[0] + (SHAL[0] - DEEP[0]) * k + swell + gr2;
+        let g2c = DEEP[1] + (SHAL[1] - DEEP[1]) * k + swell + gr2;
+        let b2c = DEEP[2] + (SHAL[2] - DEEP[2]) * k + swell * 0.7 + gr2;
+        // broken foam line: light right at the shore, speckled so it never reads as a stroke
+        if (d < 7) {
+          const spk = gr(Math.floor(wx2 / 2.2), Math.floor(wy2 / 2.2));
+          const amt = d < 3 ? 0.85 : (spk > 0.45 ? 0.55 : 0.12);
+          r += (FOAM[0] - r) * amt; g2c += (FOAM[1] - g2c) * amt; b2c += (FOAM[2] - b2c) * amt;
+        }
+        wd[o] = r; wd[o + 1] = g2c; wd[o + 2] = b2c;
+        wd[o + 3] = Math.min(255, a * 1.15);
       }
-      dg.putImageData(im, 0, 0);
-      this._dith = ctx.createPattern(d, 'repeat');
     }
-    const dn = layer('_wd');
-    dn.globalAlpha = 0.85;
-    dn.fillStyle = this._dith; dn.fillRect(0, 0, w, h);
-    dn.globalAlpha = 1;
-    dn.globalCompositeOperation = 'destination-in';
-    dn.drawImage(this._ws, 0, 0);
-    dn.globalCompositeOperation = 'destination-out';
-    dn.drawImage(this._wb, 0, 0);
-    dn.globalCompositeOperation = 'source-over';
+    wg.putImageData(wimg, 0, 0);
+    wg.imageSmoothingEnabled = true;
+    const ww2 = layer('_wwd');
+    ww2.drawImage(this._ww, 0, 0, qw, qh, 0, 0, w, h);
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this._wsa, x0, y0);
-    ctx.drawImage(this._wd, x0, y0);
-    ctx.drawImage(this._ww, x0, y0);
+    ctx.drawImage(this._wwd, x0, y0);
     ctx.restore();
   }
 
