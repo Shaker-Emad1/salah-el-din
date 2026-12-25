@@ -2,7 +2,7 @@
 // صلاح الدين - bootstrap, input, main loop
 // ---------------------------------------------------------------
 import { Assets, clamp, isoToScreen, screenToIso, TILE_W } from './util.js';
-import { Art, Villager } from './artsprites.js';
+import { Art, Villager, Sheets } from './artsprites.js';
 import { Game, BUILDINGS, UNITS } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
@@ -26,6 +26,7 @@ async function boot() {
   try { await Assets.load(); } catch (e) { }
   try { await Art.load(); } catch (e) { }
   try { await Villager.load(); } catch (e) { }
+  try { await Sheets.load(); } catch (e) { }
   const ctx = canvas.getContext('2d');
   try { Assets.makePatterns(ctx); } catch (e) { }
   game = new Game({ seed: 20261225 });

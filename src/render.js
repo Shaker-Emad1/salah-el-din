@@ -6,7 +6,7 @@ import { TILE_W, TILE_H, HW, HH, isoToScreen, screenToIso, Assets, clamp, fbm } 
 import { T, BUILDINGS, UNITS } from './game.js';
 import { drawTree, drawRock, drawBush, drawUnit, drawDecor } from './sprites.js';
 import { drawBuilding, footprint, selectionRing, drawHpBar } from './buildings_draw.js';
-import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleArt } from './artsprites.js';
+import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleArt, drawSpearman } from './artsprites.js';
 
 const CH = 8; // tiles per terrain chunk
 
@@ -374,6 +374,8 @@ export class Renderer {
         const moving = u.state === 'move' || u.state === 'wander' || u.state === 'job' || u.state === 'build' || u.state === 'buildwork';
         if (u.type === 'peasant') {
           if (!drawVillager(ctx, u, time)) drawUnit(ctx, u, time);
+        } else if (u.type === 'spearman' && drawSpearman(ctx, u, time)) {
+          /* 8-direction walk + one-shot attack sheet */
         } else if (!moving && drawUnitIdleArt(ctx, u, time)) {
           /* standing pose from the art set */
         } else {

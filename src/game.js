@@ -613,6 +613,7 @@ export class Game {
     for (const u of this.units) {
       if (u.dead) continue;
       u.hitFlash = Math.max(0, u.hitFlash - dt * 3);
+      if (u.atkAnim > 0 && u.atkAnim < 1) u.atkAnim = Math.min(1, u.atkAnim + dt * 3.4);
       u.cd -= dt;
       const def = UNITS[u.type];
       u.anim += dt * (u.state === 'move' ? 7.5 : 2.2);
@@ -815,6 +816,7 @@ export class Game {
     if (u.cd <= 0) {
       u.cd = def.rate;
       u.anim += 1.6;
+      u.atkAnim = 0.001;
       if (def.ranged) this.spawnProjectile(u.x, u.y, t, def.dmg, 'arrow', u.side);
       else this.damage(t, def.dmg, u.side);
     }

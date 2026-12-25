@@ -174,3 +174,46 @@ export function drawUnitIdleArt(ctx, u, time) {
   ctx.drawImage(a.img, u.sx - dw / 2, u.sy - dh * 0.94, dw, dh);
   return true;
 }
+
+
+// ---------------- generic 8-direction unit sheets ----------------
+export const Sheets = {
+  spearmanWalk: null, spearmanAttack: null,
+  async load() {
+    try { this.spearmanWalk = await loadImage('assets/sprites/spearman-walk.png'); } catch (e) { }
+    try { this.spearmanAttack = await loadImage('assets/sprites/spearman-attack.png'); } catch (e) { }
+  }
+};
+
+function screenRow(u) {
+  const dx = Math.cos(u.dir || 0), dy = Math.sin(u.dir || 0);
+  const sxv = (dx - dy) * HW, syv = (dx + dy) * HH;
+  let idx = Math.round(Math.atan2(syv, sxv) / (Math.PI / 4));
+  idx = ((idx % 8) + 8) % 8;
+  return Villager.rowForScreenDir[idx];
+}
+
+function drawSheetCell(ctx, img, row, col, cols, u, targetH) {
+  const cell = 96;
+  const sc = targetH / cell;
+  const dw = cell * sc, dh = cell * sc;
+  ctx.drawImage(img, col * cell, row * cell, cell, cell,
+    u.sx - (cell / 2) * sc, u.sy - (cell - 6) * sc, dw, dh);
+}
+
+// walk + one-shot attack for the spearman
+export function drawSpearman(ctx, u, time) {
+  const moving = u.state === 'move' || u.state === 'wander' || u.state === 'attack' || u.state === 'job' || u.state === 'build';
+  const row = screenRow(u);
+  if (u.atkAnim > 0 && Sheets.spearmanAttack) {
+    const col = Math.min(3, Math.floor(u.atkAnim * 4));
+    drawSheetCell(ctx, Sheets.spearmanAttack, row, col, 4, u, 58);
+    return true;
+  }
+  if (Sheets.spearmanWalk) {
+    const col = moving ? Math.floor(u.anim * 0.55) % 6 : 0;
+    drawSheetCell(ctx, Sheets.spearmanWalk, row, col, 6, u, 58);
+    return true;
+  }
+  return false;
+}
