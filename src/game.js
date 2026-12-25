@@ -259,6 +259,8 @@ export class Game {
       for (let i = 0; i < 4; i++) this.spawnUnit('peasant', s.id, bx + 2 + (i % 2), by + 3 + Math.floor(i / 2));
       if (s.id > 0) for (let i = 0; i < 2; i++) this.spawnUnit('spearman', s.id, bx + 3 + i, by + 4);
     }
+    this.waterCount = 0;
+    for (let i = 0; i < this.terrain.length; i++) if (this.terrain[i] === T.WATER) this.waterCount++;
     this.buildDecor();
   }
 

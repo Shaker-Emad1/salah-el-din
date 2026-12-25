@@ -109,40 +109,6 @@ export class Renderer {
       g.lineTo(px - HW, py);
       g.closePath();
     };
-    // ---- water: one merged surface for the whole channel ----
-    // every water tile is a subpath of a single path, filled once, so the channel
-    // is one continuous sheet of water instead of a row of separate diamonds
-    const waterPath = () => {
-      const pth = new Path2D();
-      for (let y = oy - 1; y <= oy + tiles; y++) {
-        for (let x = ox - 1; x <= ox + tiles; x++) {
-          if (!game.inBounds(x, y)) continue;
-          if (game.terrain[game.idx(x, y)] !== T.WATER) continue;
-          const p = isoToScreen(x + 0.5, y + 0.5);
-          pth.moveTo(p.x, p.y - HH);
-          pth.lineTo(p.x + HW, p.y);
-          pth.lineTo(p.x, p.y + HH);
-          pth.lineTo(p.x - HW, p.y);
-          pth.closePath();
-        }
-      }
-      return pth;
-    };
-    const wp = waterPath();
-    // bank first, then the water: the fill covers the inner half of each stroke,
-    // so only the outside edge of the channel keeps the sand and shallow bands
-    g.save();
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = 'rgba(196,176,132,.9)'; g.lineWidth = 11; g.stroke(wp);
-    g.strokeStyle = 'rgba(150,205,198,.85)'; g.lineWidth = 5; g.stroke(wp);
-    if (Assets.pat && Assets.pat.water) {
-      g.fillStyle = Assets.pat.water; g.fill(wp);
-      g.globalAlpha = 0.58; g.fillStyle = '#2f6b74'; g.fill(wp); g.globalAlpha = 1;
-    } else {
-      g.fillStyle = '#33676f'; g.fill(wp);
-    }
-    g.restore();
-
     for (let y = oy; y < oy + tiles; y++) {
       for (let x = ox; x < ox + tiles; x++) {
         if (!game.inBounds(x, y)) continue;
@@ -217,6 +183,62 @@ export class Renderer {
     return entry;
   }
 
+  // trace the water region's boundary and round off every tile corner
+  waterOutline(tv) {
+    if (this._wOutline && this._wOutlineTv === tv) return this._wOutline;
+    const game = this.game, W = game.w, H = game.h;
+    const isWater = (x, y) => x >= 0 && y >= 0 && x < W && y < H && game.terrain[y * W + x] === T.WATER;
+    const edges = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (!isWater(x, y)) continue;
+        const A = isoToScreen(x + 0.5, y), B = isoToScreen(x + 1, y + 0.5);
+        const C = isoToScreen(x + 0.5, y + 1), D = isoToScreen(x, y + 0.5);
+        if (!isWater(x + 1, y)) edges.push([A, B]);
+        if (!isWater(x, y + 1)) edges.push([B, C]);
+        if (!isWater(x - 1, y)) edges.push([C, D]);
+        if (!isWater(x, y - 1)) edges.push([D, A]);
+      }
+    }
+    const key = (p) => Math.round(p.x * 4) + ',' + Math.round(p.y * 4);
+    const byStart = new Map();
+    for (const e of edges) {
+      const k = key(e[0]);
+      if (!byStart.has(k)) byStart.set(k, []);
+      byStart.get(k).push(e);
+    }
+    const used = new Set();
+    const loops = [];
+    for (const e of edges) {
+      if (used.has(e)) continue;
+      const loop = [];
+      let cur = e;
+      while (cur && !used.has(cur)) {
+        used.add(cur);
+        loop.push(cur[0]);
+        const nxt = (byStart.get(key(cur[1])) || []).find(c => !used.has(c));
+        cur = nxt;
+      }
+      if (loop.length > 2) loops.push(loop);
+    }
+    const smooth = (pts, iters) => {
+      let p = pts;
+      for (let k = 0; k < iters; k++) {
+        const out = [];
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i], b = p[(i + 1) % p.length];
+          out.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+          out.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+        }
+        p = out;
+      }
+      return p;
+    };
+    this._wOutline = loops.map(l => smooth(l, 2));
+    this._wOutlineTv = tv;
+    return this._wOutline;
+  }
+
   drawTerrain(ctx) {
     const game = this.game;
     const tv = game.terrainVersion || 0;
@@ -255,6 +277,47 @@ export class Renderer {
         }
       }
     }
+    this.drawWater(ctx);
+  }
+
+  // the whole river in one path, drawn in world space after the chunks: a single
+  // sheet of water with a blurred edge, so the bank is a soft wet line and no
+  // chunk boundary can cut it
+  drawWater(ctx) {
+    const game = this.game;
+    if (!game.waterCount) return;
+    const z = this.cam.zoom;
+    const vw = this.w / z, vh = this.h / z;
+    const wx = this.cam.x - vw / 2, wy = this.cam.y - vh / 2;
+    const path = new Path2D();
+    let any = false;
+    for (let y = 0; y < game.h; y++) {
+      for (let x = 0; x < game.w; x++) {
+        if (game.terrain[y * game.w + x] !== T.WATER) continue;
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        if (p.x + HW < wx - 40 || p.x - HW > wx + vw + 40) continue;
+        if (p.y + HH < wy - 40 || p.y - HH > wy + vh + 40) continue;
+        any = true;
+        path.moveTo(p.x, p.y - HH);
+        path.lineTo(p.x + HW, p.y);
+        path.lineTo(p.x, p.y + HH);
+        path.lineTo(p.x - HW, p.y);
+        path.closePath();
+      }
+    }
+    if (!any) return;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if ('filter' in ctx) ctx.filter = 'blur(2.4px)';
+    ctx.strokeStyle = 'rgba(196,176,132,.95)'; ctx.lineWidth = 12; ctx.stroke(path);
+    ctx.strokeStyle = 'rgba(150,205,198,.85)'; ctx.lineWidth = 6; ctx.stroke(path);
+    if (Assets.pat && Assets.pat.water) {
+      ctx.fillStyle = Assets.pat.water; ctx.fill(path);
+      ctx.globalAlpha = 0.58; ctx.fillStyle = '#2f6b74'; ctx.fill(path); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = '#33676f'; ctx.fill(path);
+    }
+    ctx.restore();
   }
 
   // ---------------- main draw ----------------
