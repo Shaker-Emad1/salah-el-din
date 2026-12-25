@@ -477,13 +477,16 @@ export class UI {
 
   // ---------------- toasts ----------------
   toast(msg, kind = '') {
+    // the same line twice is noise: five ditches in a row is still one message
+    const shown = this.el.toasts.children;
+    for (let i = 0; i < shown.length; i++) if (shown[i].textContent === msg) return;
     const d = document.createElement('div');
     d.className = 'toast ' + kind;
     d.textContent = msg;
     this.el.toasts.appendChild(d);
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; }, 2400);
     setTimeout(() => d.remove(), 2900);
-    while (this.el.toasts.children.length > 4) this.el.toasts.firstChild.remove();
+    while (this.el.toasts.children.length > 2) this.el.toasts.firstChild.remove();
   }
 
   hint(key, msg) {
