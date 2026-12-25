@@ -1,0 +1,48 @@
+{
+ "unit": "spearman",
+ "directions": [
+  "front",
+  "frontleft",
+  "left",
+  "backleft",
+  "back",
+  "backright",
+  "right",
+  "frontright"
+ ],
+ "walk": {
+  "file_96": "sp-walk6-96.png",
+  "file_64": "sp-walk6-64.png",
+  "cell": [
+   96,
+   96
+  ],
+  "frames": 6,
+  "frame_order": [
+   "contact left leg forward",
+   "recoil (1.8% lower)",
+   "passing, left foot planted",
+   "contact right leg forward",
+   "recoil",
+   "passing, right foot planted"
+  ]
+ },
+ "attack": {
+  "file_96": "sp-attack4-96.png",
+  "file_64": "sp-attack4-64.png",
+  "cell": [
+   96,
+   96
+  ],
+  "frames": 4,
+  "frame_order": [
+   "wind-up, spear drawn back level",
+   "thrust, spear level and extended",
+   "full extension",
+   "recover to guard"
+  ]
+ },
+ "anchor": "feet on the ground line 6px above the bottom of each cell; character centred horizontally",
+ "source_poses": "poses-256/: a,b,c,d = walk poses; e,f,g,h = attack poses",
+ "transparent": true
+}
