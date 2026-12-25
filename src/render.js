@@ -203,33 +203,8 @@ export class Renderer {
     }
     g.globalCompositeOperation = 'source-over';
 
-    // ---- river continues past the map edge so the water never stops dead ----
-    for (let y = oy; y < oy + tiles; y++) {
-      if (y < 0 || y >= game.h) continue;
-      for (const [edgeX, dir] of [[0, -1], [game.w - 1, 1]]) {
-        if (game.terrainAt(edgeX, y) !== T.WATER) continue;
-        for (let k = 1; k <= 6; k++) {
-          const px2 = edgeX + dir * k;
-          const p = isoToScreen(px2 + 0.5, y + 0.5);
-          g.save(); diamondPath(p.x, p.y);
-          g.fillStyle = k > 3 ? 'rgba(44,86,92,.85)' : '#3c6b70';
-          g.fill(); g.restore();
-        }
-      }
-    }
-    for (let x = ox; x < ox + tiles; x++) {
-      if (x < 0 || x >= game.w) continue;
-      for (const [edgeY, dir] of [[0, -1], [game.h - 1, 1]]) {
-        if (game.terrainAt(x, edgeY) !== T.WATER) continue;
-        for (let k = 1; k <= 6; k++) {
-          const py2 = edgeY + dir * k;
-          const p = isoToScreen(x + 0.5, py2 + 0.5);
-          g.save(); diamondPath(p.x, p.y);
-          g.fillStyle = k > 3 ? 'rgba(44,86,92,.85)' : '#3c6b70';
-          g.fill(); g.restore();
-        }
-      }
-    }
+    // the river simply ends at the map edge: an extended mouth read as a stray
+    // teal parallelogram floating in the desert, so it is gone.
     // soft edge shading so the eye stays on the playable map
     g.restore();
 
