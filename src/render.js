@@ -460,7 +460,7 @@ export class Renderer {
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
       // four real regions with a crisp but noisy border, not a soft wash
-      const bands = [[238, 221, 184], [211, 176, 124], [163, 143, 116], [104, 86, 66]];
+      const bands = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
       const WET = [116, 92, 62];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
@@ -526,11 +526,31 @@ export class Renderer {
           } else if (k === 1) {                       // mid sand: grit
             dr = (gr(gx, gy) - 0.5) * 15;
             if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 13;
-          } else if (k === 2) {                       // rocky: pebbles and cracks
-            dr = (gr(gx, gy) - 0.5) * 27;
-            if (gr(gx >> 1, gy >> 1) > 0.86) dr -= 17;
-            const crack = Math.abs(Math.sin((wx * 0.52 - wy * 0.31) * 0.7 + gr(gx >> 2, gy >> 2) * 5.0));
-            if (crack < 0.07) dr -= 19;
+          } else if (k === 2) {
+            // stone reads on value, not on grit: irregular blocks of two sizes with a
+            // lit lip on the top edge and a line of shade under the bottom, and a few
+            // long cracks gated by noise so they never lay down a grid
+            const vn = (a, b2) => {
+              const ix0 = Math.floor(a), iy0 = Math.floor(b2), fx = a - ix0, fy = b2 - iy0;
+              const u = fx * fx * (3 - 2 * fx), v2 = fy * fy * (3 - 2 * fy);
+              const g00 = gr(ix0, iy0), g10 = gr(ix0 + 1, iy0), g01 = gr(ix0, iy0 + 1), g11 = gr(ix0 + 1, iy0 + 1);
+              return (g00 * (1 - u) + g10 * u) * (1 - v2) + (g01 * (1 - u) + g11 * u) * v2;
+            };
+            const rvAt = (a, b2) => vn(a / 44, b2 / 44) * 0.74 + vn(a / 16 + 11, b2 / 16 + 7) * 0.26;
+            const nz = (gr(gx, gy) - 0.5) * 0.30;
+            const blkOf = (b2) => Math.max(0, Math.min(2, Math.floor(rvAt(wx, b2) * 2.2 + nz)));
+            const blk = blkOf(wy), upB = blkOf(wy - 7), dnB = blkOf(wy + 7);
+            const lfB = Math.max(0, Math.min(2, Math.floor(rvAt(wx - 7, wy) * 2.2 + nz)));
+            const rtB = Math.max(0, Math.min(2, Math.floor(rvAt(wx + 7, wy) * 2.2 + nz)));
+            dr = [-26, 1, 28][blk] + (gr(gx, gy) - 0.5) * 11;
+            if (blk !== upB) dr += 20;              // sunlit lip on the top edge
+            if (blk !== dnB) dr -= 26;              // shade under the bottom edge
+            if (blk !== lfB) dr += 6;
+            if (blk !== rtB) dr -= 9;
+            if (gr(Math.floor(wx / 46) + 3, Math.floor(wy / 46)) > 0.72) {
+              const cr = Math.abs(Math.sin(wx * 0.05 + Math.floor(wy / 70) * 2.3));
+              if (cr < 0.04) dr -= 22;
+            }
           } else {                                    // dark: heavy grit
             dr = (gr(gx, gy) - 0.5) * 23;
             if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 15;
@@ -860,7 +880,7 @@ export class Renderer {
     }
     const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
     const tt0 = this._t || 0;
-    const DEEP = [24, 62, 70], SHAL = [78, 138, 140], FOAM = [214, 236, 228];
+    const DEEP = [22, 58, 66], SHAL = [72, 132, 134], FOAM = [232, 238, 224];
     for (let y = 0; y < qh; y++) {
       for (let x = 0; x < qw; x++) {
         const i = y * qw + x;
@@ -878,10 +898,14 @@ export class Renderer {
         let r = DEEP[0] + (SHAL[0] - DEEP[0]) * k + swell + gr2;
         let g2c = DEEP[1] + (SHAL[1] - DEEP[1]) * k + swell + gr2;
         let b2c = DEEP[2] + (SHAL[2] - DEEP[2]) * k + swell * 0.7 + gr2;
-        // broken foam line: light right at the shore, speckled so it never reads as a stroke
-        if (d < 7) {
-          const spk = gr(Math.floor(wx2 / 2.2), Math.floor(wy2 / 2.2));
-          const amt = d < 3 ? 0.85 : (spk > 0.45 ? 0.55 : 0.12);
+        // foam: width, strength and continuity all vary along the shore, and the outer
+        // edge fades out, so it never becomes an outline drawn round the water
+        const fw = 2.5 + 6 * gr(Math.floor(wx2 / 34), Math.floor(wy2 / 34));
+        if (d < fw) {
+          const fade = 1 - d / fw;
+          const patch = gr(Math.floor(wx2 / 72) + 7, Math.floor(wy2 / 72));
+          const spk = gr(Math.floor(wx2 / 2.6), Math.floor(wy2 / 2.6));
+          const amt = 0.5 * fade * fade * (patch > 0.42 ? 1 : 0.18) * (spk > 0.38 ? 1 : 0.5);
           r += (FOAM[0] - r) * amt; g2c += (FOAM[1] - g2c) * amt; b2c += (FOAM[2] - b2c) * amt;
         }
         wd[o] = r; wd[o + 1] = g2c; wd[o + 2] = b2c;
