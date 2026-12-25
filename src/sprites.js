@@ -166,67 +166,83 @@ const ART_PAL = { leather: '#6b4a28', leatherDark: '#4a3018', sand: '#e6cf9e', s
 // one accent per side so armies stay tellable apart without recolouring the whole figure
 const SIDE_ACCENT = ['#2f6b4f', '#8c2f2f', '#9a6f1f', '#4b2f6b', '#1f5a7a'];
 
-// one flame renderer for every fire in the game: a warm pool of light on the
-// ground, a dark smoke column, licking tongues with a bright core, and embers.
+// one flame renderer for every fire in the game. Everything is drawn with
+// additive blending from soft radial blobs stacked along each tongue, so the
+// edges fade out instead of cutting, and the core burns out to white.
 export function drawFlames(ctx, x, y, time, opt = {}) {
   const sc = opt.scale || 1;
   const n = opt.tongues || 5;
-  const spread = (opt.spread || 1);
+  const spread = opt.spread || 1;
+  // fire is animated on twos: 10 poses a second reads as flames, not as a fade
+  const t10 = Math.floor(time * 10) / 10;
+  const pulse = 0.84 + Math.sin(t10 * 6.1) * 0.1 + Math.sin(t10 * 11.3) * 0.05;
   ctx.save();
   ctx.translate(x, y);
-  // warm light on the ground
-  const g = ctx.createRadialGradient(0, -4 * sc, 2, 0, -4 * sc, 48 * sc);
-  g.addColorStop(0, 'rgba(255,176,72,.32)');
-  g.addColorStop(0.55, 'rgba(255,132,40,.13)');
-  g.addColorStop(1, 'rgba(255,110,30,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0, -4 * sc, 48 * sc, 0, 6.3); ctx.fill();
-  // smoke, rising and drifting behind the tongues
+
+  // smoke first: soft grey puffs that rise, spread and fade, normal blending
+  for (let i = 0; i < 6; i++) {
+    const t2 = (t10 * 0.3 + i * 0.17) % 1;
+    const sy = -14 * sc - t2 * 40 * sc;
+    const sx = Math.sin(t10 * 1.1 + i * 1.9) * (4 + t2 * 13) * sc;
+    const r = (4 + t2 * 11) * sc;
+    const sm = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, r);
+    const a = 0.20 * (1 - t2);
+    sm.addColorStop(0, 'rgba(52,46,40,' + a + ')');
+    sm.addColorStop(0.6, 'rgba(40,34,30,' + (a * 0.6) + ')');
+    sm.addColorStop(1, 'rgba(30,26,22,0)');
+    ctx.fillStyle = sm;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.3); ctx.fill();
+  }
+
+  // the warm pool of light on the ground, pulsing with the fire
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(0, -2 * sc, 1, 0, -2 * sc, 40 * sc * spread);
+  gl.addColorStop(0, 'rgba(255,146,58,' + (0.26 * pulse) + ')');
+  gl.addColorStop(0.45, 'rgba(255,116,36,' + (0.11 * pulse) + ')');
+  gl.addColorStop(1, 'rgba(255,100,30,0)');
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.arc(0, -2 * sc, 40 * sc * spread, 0, 6.3); ctx.fill();
+
+  // tongues: a spine of stacked blobs per tongue, three colour layers deep
+  const layers = [
+    { col: [148, 44, 12], a: 0.5, w: 1.0, h: 1.0 },     // burnt red at the back
+    { col: [236, 112, 26], a: 0.7, w: 0.72, h: 0.86 },  // orange body
+    { col: [255, 208, 118], a: 0.85, w: 0.44, h: 0.62 } // yellow core
+  ];
+  for (let L = 0; L < layers.length; L++) {
+    const ly = layers[L];
+    for (let i = 0; i < n; i++) {
+      const f = n > 1 ? i / (n - 1) - 0.5 : 0;
+      const ph = i * 1.7 + L * 0.9;
+      const bx = f * 20 * spread * sc;
+      const wob = Math.sin(t10 * 7.5 + ph) * 0.5 + Math.sin(t10 * 13.1 + ph * 1.7) * 0.3;
+      const hgt = (14 + 9 * Math.cos(f * 3.1) + wob * 4) * sc * ly.h;
+      const wid = Math.max(1.2, 3.6 - Math.abs(f) * 2.2) * sc * ly.w;
+      const sway = Math.sin(t10 * 3.4 + ph) * 3.2 * sc;
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        const px = bx + sway * t * t;
+        const py = -hgt * t;
+        const r = wid * (1 - t * 0.62) * 2.1;
+        if (r < 0.6) continue;
+        const rg = ctx.createRadialGradient(px, py, 0.3, px, py, r);
+        const a = ly.a * (1 - t * 0.72);
+        rg.addColorStop(0, 'rgba(' + ly.col[0] + ',' + ly.col[1] + ',' + ly.col[2] + ',' + a + ')');
+        rg.addColorStop(0.55, 'rgba(' + ly.col[0] + ',' + ly.col[1] + ',' + ly.col[2] + ',' + (a * 0.45) + ')');
+        rg.addColorStop(1, 'rgba(' + ly.col[0] + ',' + ly.col[1] + ',' + ly.col[2] + ',0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
+      }
+    }
+  }
+
+  // embers
   for (let i = 0; i < 5; i++) {
-    const t2 = (time * 0.32 + i * 0.2) % 1;
-    const sy = -20 * sc - t2 * 46 * sc;
-    const sx = Math.sin(time * 1.1 + i * 1.9) * (6 + t2 * 10) * sc;
-    ctx.globalAlpha = 0.22 * (1 - t2);
-    ctx.fillStyle = '#241d18';
-    ctx.beginPath(); ctx.arc(sx, sy, (4 + t2 * 8) * sc, 0, 6.3); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // the body of the fire, so the tongues read as one blaze, not a row of candles
-  const body = ctx.createRadialGradient(0, -10 * sc, 2, 0, -10 * sc, 26 * spread * sc);
-  body.addColorStop(0, 'rgba(255,206,110,.95)');
-  body.addColorStop(0.45, 'rgba(238,124,32,.85)');
-  body.addColorStop(1, 'rgba(184,70,26,0)');
-  ctx.fillStyle = body;
-  ctx.beginPath(); ctx.ellipse(0, -6 * sc, 15 * spread * sc, 11 * sc, 0, 0, 6.3); ctx.fill();
-  // tongues: four nested layers, each with its own sway
-  for (let i = 0; i < n; i++) {
-    const f = n > 1 ? i / (n - 1) - 0.5 : 0;
-    const bx = f * 26 * spread * sc;
-    const ph = i * 1.7;
-    const wob = Math.sin(time * 7.5 + ph) * 0.5 + Math.sin(time * 13.1 + ph * 1.7) * 0.3;
-    const hgt = (23 + 11 * Math.cos(f * 3.1) + wob * 5) * sc;
-    const wid = Math.max(2.2, 7.6 - Math.abs(f) * 2.6) * sc;
-    const sway = Math.sin(time * 3.4 + ph) * 3.6 * sc;
-    const tongue = (h, w2, col, dx) => {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.moveTo(bx - w2 + dx, 0);
-      ctx.bezierCurveTo(bx - w2 * 1.2 + dx, -h * 0.4, bx - w2 * 0.4 + sway + dx, -h * 0.78, bx + sway * 1.2 + dx, -h);
-      ctx.bezierCurveTo(bx + w2 * 0.55 + sway + dx, -h * 0.72, bx + w2 * 1.15 + dx, -h * 0.38, bx + w2 + dx, 0);
-      ctx.closePath(); ctx.fill();
-    };
-    tongue(hgt, wid, '#b8461a', 0);
-    tongue(hgt * 0.8, wid * 0.74, '#e8761f', sway * 0.14);
-    tongue(hgt * 0.52, wid * 0.46, '#ffbe4e', sway * 0.22);
-    tongue(hgt * 0.27, wid * 0.24, '#fff1c0', sway * 0.3);
-  }
-  // embers drifting up
-  for (let i = 0; i < 4; i++) {
-    const t3 = (time * 0.7 + i * 0.31) % 1;
-    ctx.globalAlpha = 0.8 * (1 - t3);
-    ctx.fillStyle = i % 2 ? '#ffcf6a' : '#ff9a3c';
+    const t3 = (t10 * 0.8 + i * 0.27) % 1;
+    const a = 0.7 * (1 - t3);
+    ctx.fillStyle = i % 2 ? 'rgba(255,206,120,' + a + ')' : 'rgba(255,150,60,' + a + ')';
     ctx.beginPath();
-    ctx.arc(Math.sin(time * 2 + i * 2.4) * 13 * sc, -t3 * 42 * sc, 1.5 * sc, 0, 6.3);
+    ctx.arc(Math.sin(t10 * 2 + i * 2.4) * 9 * sc, -t3 * 30 * sc, 1.2 * sc, 0, 6.3);
     ctx.fill();
   }
   ctx.restore();

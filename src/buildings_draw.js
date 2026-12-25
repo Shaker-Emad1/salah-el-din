@@ -749,7 +749,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
         ctx.beginPath(); ctx.arc(bx2, by2, 4.4 + bt * 1.6, 0, 6.3); ctx.fill();
       }
       ctx.restore();
-      drawFlames(ctx, cx, cy + 3, time, { scale: 1.0, spread: 1.3, tongues: 7 });
+      drawFlames(ctx, cx, cy + 4, time, { scale: 0.62, spread: 1.15, tongues: 6 });
     }
   }
 
