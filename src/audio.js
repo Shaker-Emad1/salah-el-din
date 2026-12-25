@@ -206,13 +206,22 @@ export function unlock() {
       master.connect(analyser); levelBuf = new Float32Array(analyser.fftSize);
     } catch (e) { analyser = null; }
     ambBus = ctx.createGain();
-    ambBus.gain.value = 1;
+    ambBus.gain.value = musicOff ? 0 : 1;
     ambBus.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
   if (!started) { started = true; ambience(ctx, ambBus, ctx.currentTime + 0.05); }
   return true;
 }
+
+// the ambience and music bed has its own switch, separate from the effects
+let musicOff = false;
+export function setMusic(on) {
+  musicOff = !on;
+  try { localStorage.setItem('salah.music', on ? '1' : '0'); } catch (e) { }
+  if (ambBus && ctx) ambBus.gain.setTargetAtTime(musicOff ? 0 : 1, ctx.currentTime, 0.08);
+}
+export function isMusic() { return !musicOff; }
 
 export function setMuted(m) {
   muted = !!m;
@@ -306,4 +315,7 @@ function encodeWav(buf) {
   return data.buffer;
 }
 
-try { muted = localStorage.getItem('salah.muted') === '1'; } catch (e) { }
+try {
+  muted = localStorage.getItem('salah.muted') === '1';
+  musicOff = localStorage.getItem('salah.music') === '0';
+} catch (e) { }

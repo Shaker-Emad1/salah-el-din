@@ -6,7 +6,7 @@ import { Art, Villager, Sheets } from './artsprites.js';
 import { Game, BUILDINGS, UNITS } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
-import { unlock as unlockAudio, play as playSfx, setMuted, isMuted } from './audio.js';
+import { unlock as unlockAudio, play as playSfx, setMuted, isMuted, setMusic, isMusic } from './audio.js';
 import { Net } from './net.js';
 
 const errbox = document.getElementById('errbox');
@@ -281,16 +281,90 @@ function loop(ts) {
 }
 
 // ---------------- start ----------------
-document.getElementById('btn-play').onclick = () => {
-  unlockAudio();
+// ---------------- save game ----------------
+const SAVE_KEY = 'salah.save';
+function readSave() {
+  try { const raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function writeSave() {
+  if (!running || game.over) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(game.saveState())); } catch (e) { }
+}
+function refreshContinue() {
+  const b = document.getElementById('btn-continue');
+  if (!b) return;
+  const st = readSave();
+  b.disabled = !st;
+  const hint = document.getElementById('start-hint');
+  if (st && hint) {
+    const m = Math.floor((st.time || 0) / 60), sec = Math.floor((st.time || 0) % 60);
+    hint.textContent = 'فيه لعبة محفوظة: مرّ عليها ' + m + ':' + String(sec).padStart(2, '0') + ' · اضغط متابعة';
+  }
+}
+function enterGame(firstToast) {
   goFullscreen();
   document.getElementById('start').classList.add('gone');
   document.body.classList.add('playing');
   running = true;
   const kp0 = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
-    renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
-  ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
+  renderer.centerOn(kp0 ? kp0.gx + kp0.size / 2 : 9, kp0 ? kp0.gy + kp0.size / 2 + 1 : 45);
+  if (firstToast) ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
+}
+document.getElementById('btn-play').onclick = () => {
+  unlockAudio();
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  game.reset();
+  enterGame(true);
 };
+document.getElementById('btn-continue').onclick = () => {
+  unlockAudio();
+  const st = readSave();
+  if (!st || !game.loadState(st)) { ui.toast('مفيش لعبة محفوظة', 'bad'); return; }
+  enterGame(false);
+  ui.toast('رجعت للعبة المحفوظة', 'good');
+};
+refreshContinue();
+setInterval(writeSave, 5000);
+window.addEventListener('beforeunload', writeSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(); });
+
+// ---------------- settings ----------------
+const SETTINGS_KEY = 'salah.settings';
+const settings = Object.assign({ quality: 'mid' }, (() => {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch (e) { return {}; }
+})());
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { }
+}
+function paintSettings() {
+  const swS = document.getElementById('sw-sound');
+  const swM = document.getElementById('sw-music');
+  if (swS) swS.classList.toggle('on', !isMuted());
+  if (swM) swM.classList.toggle('on', isMusic());
+  document.querySelectorAll('#seg-quality button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.q === settings.quality);
+  });
+}
+if (renderer) renderer.setQuality(settings.quality);
+{
+  const el = document.getElementById('btn-settings');
+  const card = document.getElementById('settings');
+  if (el && card) el.onclick = () => { paintSettings(); card.classList.remove('gone'); };
+  const back = document.getElementById('btn-settings-back');
+  if (back && card) back.onclick = () => card.classList.add('gone');
+  const swS = document.getElementById('sw-sound');
+  if (swS) swS.onclick = () => { unlockAudio(); setMuted(!isMuted()); paintSettings(); paintSoundBtn(); };
+  const swM = document.getElementById('sw-music');
+  if (swM) swM.onclick = () => { unlockAudio(); setMusic(!isMusic()); paintSettings(); };
+  document.querySelectorAll('#seg-quality button').forEach((b) => {
+    b.onclick = () => {
+      settings.quality = b.dataset.q;
+      saveSettings();
+      if (renderer) renderer.setQuality(settings.quality);
+      paintSettings();
+    };
+  });
+}
 
 // ---------------- PWA: offline cache + fullscreen ----------------
 if ('serviceWorker' in navigator) {

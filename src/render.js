@@ -17,7 +17,8 @@ export class Renderer {
     this.game = game;
     this.cam = { x: 0, y: 0, zoom: 1 };
     this.tracks = this.makeTracks();
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.quality = 'mid';                       // low | mid | high
+    this.dpr = this.targetDpr();
     this.chunks = new Map();
     this.lastTV = -1;
     this.w = 0; this.h = 0;
@@ -46,10 +47,20 @@ export class Renderer {
     return out;
   }
 
+  targetDpr() {
+    const cap = this.quality === 'high' ? 2 : this.quality === 'low' ? 1 : 1.5;
+    return Math.min(cap, window.devicePixelRatio || 1);
+  }
+  setQuality(q) {
+    this.quality = q;
+    this.resize();
+    this.clampCam();
+    if (this.game && this.game.terrainVersion !== undefined) this.lastTV = -1;
+  }
   resize() {
     const c = this.canvas;
     const w = window.innerWidth, h = window.innerHeight;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = this.targetDpr();
     c.width = Math.floor(w * this.dpr);
     c.height = Math.floor(h * this.dpr);
     c.style.width = w + 'px';

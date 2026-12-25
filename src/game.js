@@ -92,6 +92,54 @@ export class Game {
     this.rebuildBlocked();
   }
 
+  // ---------------- save / load ----------------
+  // everything the player can change, small enough for localStorage: the map
+  // itself comes back from the seed, so only the things built on it are stored
+  saveState() {
+    return {
+      seed: this.seed, time: Math.round(this.time * 10) / 10, mySide: this.mySide,
+      sides: this.sides.map((s) => ({
+        res: { wood: s.res.wood, stone: s.res.stone, food: s.res.food, gold: s.res.gold, iron: s.res.iron || 0, pitch: s.res.pitch || 0 },
+        arms: s.arms || 0, popCap: s.popCap, attackTimer: s.attackTimer
+      })),
+      buildings: this.buildings.map((b) => [b.type, b.gx, b.gy, b.side, Math.round(b.hp), b.done ? 1 : 0, b.spent ? 1 : 0]),
+      units: this.units.filter((u) => !u.dead).map((u) => [u.type, u.side, Math.round(u.x * 100) / 100, Math.round(u.y * 100) / 100, Math.round(u.hp), u.armed ? 1 : 0])
+    };
+  }
+
+  loadState(st) {
+    if (!st || !st.buildings) return false;
+    this.seed = st.seed || this.seed;
+    this.reset();
+    this.time = st.time || 0;
+    this.buildings = [];
+    this.units = [];
+    this.projectiles = [];
+    this.particles = [];
+    this.rebuildBlocked();
+    for (const a of st.buildings) {
+      const b = this.addBuilding(a[0], a[1], a[2], a[3], !!a[5]);
+      b.hp = a[4] || b.hp;
+      b.spent = !!a[6];
+    }
+    for (const a of st.units) {
+      const u = this.spawnUnit(a[0], a[1], Math.floor(a[2]), Math.floor(a[3]));
+      u.x = a[2]; u.y = a[3]; u.hp = a[4] || u.hp; u.armed = !!a[5];
+    }
+    for (let i = 0; i < this.sides.length; i++) {
+      const ss = (st.sides || [])[i];
+      if (!ss) continue;
+      Object.assign(this.sides[i].res, ss.res || {});
+      this.sides[i].arms = ss.arms || 0;
+      if (ss.popCap) this.sides[i].popCap = ss.popCap;
+      if (ss.attackTimer) this.sides[i].attackTimer = ss.attackTimer;
+    }
+    this.recalcPop();
+    this.rebuildBlocked();
+    this.over = null;
+    return true;
+  }
+
   // ---------------- map ----------------
   generate() {
     const { w: W, h: H } = this;

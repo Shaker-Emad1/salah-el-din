@@ -7,9 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>صلاح الدين</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/aref-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -79,24 +78,61 @@
 
   <!-- start screen -->
   <div id="start">
-    <div class="start-inner">
+    <div class="menu-bg"><span class="haze h1"></span><span class="haze h2"></span><span class="haze h3"></span></div>
+    <div class="menu-inner">
       <div class="crest">
-        <svg viewBox="0 0 120 140" width="86" height="100" aria-hidden="true">
+        <svg viewBox="0 0 120 140" width="70" height="82" aria-hidden="true">
           <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#e8c877"/><stop offset="1" stop-color="#9a6f2a"/>
+            <stop offset="0" stop-color="#f0d597"/><stop offset=".55" stop-color="#d9b163"/><stop offset="1" stop-color="#8f6a26"/>
           </linearGradient></defs>
           <path d="M60 4 L112 20 V70 C112 106 88 126 60 136 C32 126 8 106 8 70 V20 Z" fill="url(#g1)" stroke="#3a2a12" stroke-width="3"/>
-          <path d="M60 18 L100 30 V70 C100 98 82 114 60 122 C38 114 20 98 20 70 V30 Z" fill="#1d2a1c" opacity=".85"/>
-          <path d="M60 40 l7 15 16 2 -12 11 3 16 -14 -8 -14 8 3 -16 -12 -11 16 -2 z" fill="#e8c877"/>
+          <path d="M60 18 L100 30 V70 C100 98 82 114 60 122 C38 114 20 98 20 70 V30 Z" fill="#1d2a1c" opacity=".88"/>
+          <path d="M60 40 l7 15 16 2 -12 11 3 16 -14 -8 -14 8 3 -16 -12 -11 16 -2 z" fill="#f0d597"/>
         </svg>
       </div>
       <h1>صلاح الدين</h1>
-      <p class="sub">ابنِ حصنك، اجمع مواردك، وحارب ملوك الصليبيين</p>
-      <div class="start-btns">
-        <button id="btn-play" class="bigbtn">ابدأ المعركة</button>
-        <button id="btn-online" class="bigbtn alt">العب أونلاين</button>
+      <p class="sub">خمس ممالك · قلاع وحصار · قوافل وتجارة</p>
+      <div class="menu-actions">
+        <button id="btn-play" class="mbtn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3v18"/><path d="M6 4.5h11l-2.6 4.2L17 13H6z"/>
+          </svg><span>لعبة جديدة</span>
+        </button>
+        <button id="btn-continue" class="mbtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.6"/><path d="M10.2 8.6l5.4 3.4-5.4 3.4z"/>
+          </svg><span>متابعة</span>
+        </button>
+        <button id="btn-settings" class="mbtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3.1"/>
+            <path d="M12 2.9v2.3M12 18.8v2.3M2.9 12h2.3M18.8 12h2.3M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>
+          </svg><span>إعدادات</span>
+        </button>
+        <button id="btn-online" class="mbtn ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/>
+            <path d="M12 3.4c2.6 2.5 2.6 14.6 0 17.2M12 3.4c-2.6 2.5-2.6 14.6 0 17.2"/>
+          </svg><span>أونلاين</span>
+        </button>
       </div>
       <div class="hint" id="start-hint">اسحب لتحريك الخريطة · اضغط على مبنى لاختياره · ابنِ من الشريط السفلي</div>
+    </div>
+    <div class="ver">الإصدار 0.9 · مجاني بالكامل</div>
+  </div>
+
+  <!-- settings -->
+  <div id="settings" class="gone">
+    <div class="set-card">
+      <h2>الإعدادات</h2>
+      <div class="set-row"><span>الصوت</span><button class="sw on" id="sw-sound" aria-label="الصوت"><i></i></button></div>
+      <div class="set-row"><span>الموسيقى والأجواء</span><button class="sw on" id="sw-music" aria-label="الموسيقى"><i></i></button></div>
+      <div class="set-row"><span>الجودة</span>
+        <div class="seg" id="seg-quality">
+          <button data-q="low">منخفضة</button><button data-q="mid" class="on">متوسطة</button><button data-q="high">عالية</button>
+        </div>
+      </div>
+      <button id="btn-settings-back" class="mbtn ghost wide"><span>رجوع</span></button>
     </div>
   </div>
 
