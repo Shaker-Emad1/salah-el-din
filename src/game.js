@@ -278,14 +278,16 @@ export class Game {
     const add = (type, gx, gy, r) => this.decor.push({
       type, x: gx, y: gy, hx: gx, hy: gy, r, t: rng.next() * 10, sp: rng.range(0.5, 1.1), dir: rng.next() * 6.28
     });
-    // player courtyard life
-    for (let i = 0; i < 4; i++) add('child', 11 + rng.range(-2, 2), 45 + rng.range(-2, 2), 3.2);
-    for (let i = 0; i < 5; i++) add('chicken', 12 + rng.range(-3, 3), 44 + rng.range(-3, 3), 2.4);
-    add('fire', 11.2, 44.6, 0);
-    add('cart', 12.6, 46.4, 0);
-    for (let i = 0; i < 3; i++) add('child', 44 + rng.range(-2, 2), 10 + rng.range(-2, 2), 3);
-    for (let i = 0; i < 4; i++) add('chicken', 43 + rng.range(-3, 3), 11 + rng.range(-3, 3), 2.2);
-    add('fire', 43.4, 10.6, 0);
+    // courtyard life, kept tight against each keep so nothing stands alone on
+    // bare sand: the fire, the cart and the people sit in the yard itself
+    const yard = (cx, cy) => {
+      for (let i = 0; i < 4; i++) add('child', cx + rng.range(-1.4, 1.4), cy + 1.2 + rng.range(-0.7, 0.7), 1.6);
+      for (let i = 0; i < 4; i++) add('chicken', cx + rng.range(-1.6, 1.6), cy + 1.6 + rng.range(-0.7, 0.7), 1.2);
+      add('fire', cx - 1.1, cy + 1.3, 0);
+      add('cart', cx + 1.7, cy + 1.7, 0);
+    };
+    yard(7, 44);      // the player's keep sits at 5,42 with a 4x4 footprint
+    yard(46, 7);      // the northern keep
   }
 
   // ---------------- buildings ----------------
