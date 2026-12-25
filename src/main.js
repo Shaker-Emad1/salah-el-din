@@ -7,6 +7,7 @@ import { Game, BUILDINGS, UNITS } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { unlock as unlockAudio, play as playSfx, setMuted, isMuted } from './audio.js';
+import { Net } from './net.js';
 
 const errbox = document.getElementById('errbox');
 function showErr(msg) {
@@ -17,7 +18,7 @@ window.addEventListener('error', (e) => showErr((e.error && e.error.stack) || e.
 window.addEventListener('unhandledrejection', (e) => showErr((e.reason && (e.reason.stack || e.reason.message)) || e.reason));
 
 const canvas = document.getElementById('game');
-let game, renderer, ui;
+let game, renderer, ui, net = null;
 let running = false;
 let last = 0;
 let time = 0;
@@ -38,16 +39,17 @@ async function boot() {
   game.onSfx = (name, x, y) => playSfx(name, x, y, renderer.cam.x, renderer.cam.y, renderer.cam.zoom);
   if (location.search.includes('dbg')) renderer.debug = true;
   game.onEvent = (type, data) => {
-    if (type === 'built' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
-    if (type === 'trained' && data.unit.side === 0) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');
+    const mySide = () => game.mySide;
+    if (type === 'built' && data.building.side === mySide()) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
+    if (type === 'trained' && data.unit.side === mySide()) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');
     if (type === 'wave') { ui.toast('جيش العدو جاي عليك!', 'bad'); playSfx('alarm'); }
     if (type === 'rival') { const nm = (game.sides[data.side] || {}).name || 'ملك'; ui.toast(nm + ' بيهجم على مملكة تانية', 'warn'); }
     if (type === 'over') endGame(data.result);
     if (type === 'destroyed') { const b = data.building; playSfx('rumble', b.gx + b.size / 2, b.gy + b.size / 2); }
-    if (type === 'destroyed' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' اتهدت' : ' اتهد'), 'bad'); }
-    if (type === 'placed') { const b = data.building; if (b.side === 0) playSfx('build', b.gx, b.gy); }
-    if (type === 'trained' && data.unit.side === 0) playSfx('ready');
-    if (type === 'built' && data.building.side === 0) playSfx('build', data.building.gx, data.building.gy);
+    if (type === 'destroyed' && data.building.side === mySide()) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' اتهدت' : ' اتهد'), 'bad'); }
+    if (type === 'placed') { const b = data.building; if (b.side === mySide()) playSfx('build', b.gx, b.gy); }
+    if (type === 'trained' && data.unit.side === mySide()) playSfx('ready');
+    if (type === 'built' && data.building.side === mySide()) playSfx('build', data.building.gx, data.building.gy);
   };
   bindInput();
   const q = new URLSearchParams(location.search);
@@ -87,7 +89,7 @@ function endGame(result) {
     ui.placing = null;
     el.classList.add('gone');
     document.body.classList.add('playing');
-    const kp0 = game.buildings.find(b => b.side === 0 && b.type === 'keep');
+    const kp0 = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
     renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
   };
 }
@@ -222,8 +224,9 @@ function handleTap(px, py) {
     const size = BUILDINGS[ui.placing.type].size;
     const gx = clamp(Math.round(w.x - size / 2), 0, game.w - size);
     const gy = clamp(Math.round(w.y - size / 2), 0, game.h - size);
-    const r = game.placeBuilding(ui.placing.type, gx, gy, 0);
+    const r = game.placeBuilding(ui.placing.type, gx, gy, game.mySide);
     if (!r.ok) { ui.toast(r.why, 'bad'); return; }
+    if (r.pending) { if (!isTouchLike) ui.cancelPlacing(); ui.toast('بيبني عند صاحبك...', 'good'); return; }
     if (!isTouchLike) ui.cancelPlacing();
     ui.select({ kind: 'building', building: r.building });
     ui.hint('build', 'الفلاحين هيبدأوا يبنوا. ابني بيوت أكتر عشان السكان يزيدوا');
@@ -232,7 +235,7 @@ function handleTap(px, py) {
   const hit = game.pick(w.x, w.y);
   // move / attack order with a selection
   if (ui.selected && ui.selected.kind === 'unit' && ui.selected.units.length) {
-    const mine = ui.selected.units[0].side === 0;
+    const mine = ui.selected.units[0].side === game.mySide;
     if (hit.kind === 'ground') {
       if (mine) {
         game.orderUnits(ui.selected.units, w.x, w.y);
@@ -251,7 +254,7 @@ function handleTap(px, py) {
   }
   if (hit.kind === 'ground') { ui.selectNone(); return; }
   ui.select(hit);
-  if (hit.kind === 'unit' && hit.unit.side === 0 && hit.unit.type === 'peasant') {
+  if (hit.kind === 'unit' && hit.unit.side === game.mySide && hit.unit.type === 'peasant') {
     ui.hint('peasant', 'الفلاح بيروح لوحده على أقرب مبنى محتاج عامل');
   }
 }
@@ -264,8 +267,10 @@ function loop(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0);
   last = ts;
   time += dt;
-  if (running && !paused) game.update(dt);
-  else if (game) game.updateFx(dt);
+  if (running && !paused) {
+    if (net && net.role === 'client') net.tick(dt);
+    else { game.update(dt); if (net) net.tick(dt); }
+  } else if (game) game.updateFx(dt);
   if (renderer && ui) {
     renderer.draw(time, ui);
     if (running) ui.refresh(dt, time);
@@ -278,10 +283,52 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('start').classList.add('gone');
   document.body.classList.add('playing');
   running = true;
-  const kp0 = game.buildings.find(b => b.side === 0 && b.type === 'keep');
+  const kp0 = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
     renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
   ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
 };
+
+// ---------------- online ----------------
+function startOnline(role) {
+  unlockAudio();
+  game.reset();
+  ui.selectNone();
+  ui.placing = null;
+  net = new Net(game, role);
+  window.__net = net;
+  const statusEl = document.getElementById('net-status');
+  const bigEl = document.getElementById('net-bigcode');
+  net.onStatus = (text, kind) => { statusEl.textContent = text; statusEl.className = 'net-status ' + (kind || ''); };
+  net.onDeny = (why) => ui.toast(why, 'bad');
+  net.onClosed = () => ui.toast('الاتصال اتقطع. لازم تبدأ من الأول', 'bad');
+  net.onEnd = (result) => endGame(result);
+  net.onReady = () => {
+    document.getElementById('online').classList.add('gone');
+    document.getElementById('start').classList.add('gone');
+    document.body.classList.add('playing');
+    running = true;
+    const kp = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
+    renderer.centerOn(kp ? kp.gx + 1 : 9, kp ? kp.gy + 2 : 45);
+    ui.toast(role === 'host' ? 'متصل! بيتك تحت وصاحبك ملك الشمال' : 'متصل! انت ملك الشمال', 'good');
+  };
+  if (role === 'host') { net.host(); bigEl.textContent = net.code; }
+  else { net.join(document.getElementById('net-code').value); bigEl.textContent = ''; }
+}
+
+const onlineEl = document.getElementById('online');
+document.getElementById('btn-online').onclick = () => {
+  onlineEl.classList.remove('gone');
+  document.getElementById('net-status').textContent = 'استضف أو اكتب كود صاحبك.';
+  document.getElementById('net-status').className = 'net-status';
+  document.getElementById('net-bigcode').textContent = '';
+};
+document.getElementById('btn-net-back').onclick = () => {
+  if (net) { net.close(); net = null; }
+  onlineEl.classList.add('gone');
+};
+document.getElementById('btn-host').onclick = () => { unlockAudio(); startOnline('host'); };
+document.getElementById('btn-join').onclick = () => { unlockAudio(); startOnline('client'); };
+document.getElementById('net-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { unlockAudio(); startOnline('client'); } });
 
 // sound toggle: the audio context is unlocked by the first tap on the start button
 function paintSoundBtn() {

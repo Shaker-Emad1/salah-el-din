@@ -315,7 +315,7 @@ export class UI {
     if (s.kind === 'building') {
       const b = s.building;
       const def = BUILDINGS[b.type];
-      const mine = b.side === 0;
+      const mine = b.side === this.game.mySide;
       let html = `<h3><canvas class="selico" width="96" height="66" style="width:48px;height:33px;vertical-align:middle"></canvas>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
       html += `<div class="hpbar ${mine ? '' : 'enemy'}"><i style="width:${clamp(b.hp / b.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>${def.desc || ''}</span></div>`;
@@ -353,12 +353,12 @@ export class UI {
       const u = s.units[0];
       const def = UNITS[u.type];
       let html = `<h3>${def.name} ×${s.units.length}</h3>`;
-      html += `<div class="hpbar ${u.side === 0 ? '' : 'enemy'}"><i style="width:${clamp(u.hp / u.maxHp * 100, 0, 100)}%"></i></div>`;
+      html += `<div class="hpbar ${u.side === this.game.mySide ? '' : 'enemy'}"><i style="width:${clamp(u.hp / u.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>الصحة</span><b>${Math.round(u.hp)}/${u.maxHp}</b></div>`;
       html += `<div class="row"><span>الضرر</span><b>${def.dmg}</b></div>`;
       if (u.job) html += `<div class="row"><span>شغال في</span><b>${BUILDINGS[u.job.building.type].name}</b></div>`;
       if (u.buildTarget) html += `<div class="row"><span>بيبني</span><b>${BUILDINGS[u.buildTarget.type].name}</b></div>`;
-      if (u.side === 0) html += `<div class="q">دوس على الأرض يتحرك، ودوس على عدو يهجم</div>`;
+      if (u.side === this.game.mySide) html += `<div class="q">دوس على الأرض يتحرك، ودوس على عدو يهجم</div>`;
       el.innerHTML = html;
     }
   }
@@ -383,12 +383,12 @@ export class UI {
   // ---------------- per frame ----------------
   refresh(dt, time) {
     const g = this.game;
-    const res = g.sides[0].res;
+    const res = g.sides[g.mySide].res;
     this.el.res.wood.textContent = fmt(res.wood);
     this.el.res.stone.textContent = fmt(res.stone);
     this.el.res.food.textContent = fmt(res.food);
     this.el.res.gold.textContent = fmt(res.gold);
-    this.el.res.pop.textContent = `${g.popUsed(0)}/${g.sides[0].popCap}`;
+    this.el.res.pop.textContent = `${g.popUsed(g.mySide)}/${g.sides[g.mySide].popCap}`;
     this.refreshCosts();
     if (this.selected && this.selected.kind === 'building') this.renderSel();
     if (this.moveMarker) { this.moveMarker.t -= dt * 1.6; if (this.moveMarker.t <= 0) this.moveMarker = null; }

@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231a1410'/%3E%3Cpath d='M16 5l8 3v9c0 6-4 9-8 10-4-1-8-4-8-10V8z' fill='%23e0b862'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -68,8 +69,27 @@
       </div>
       <h1>صلاح الدين</h1>
       <p class="sub">ابنِ حصنك، اجمع مواردك، وحارب ملوك الصليبيين</p>
-      <button id="btn-play" class="bigbtn">ابدأ المعركة</button>
+      <div class="start-btns">
+        <button id="btn-play" class="bigbtn">ابدأ المعركة</button>
+        <button id="btn-online" class="bigbtn alt">العب أونلاين</button>
+      </div>
       <div class="hint" id="start-hint">اسحب لتحريك الخريطة · اضغط على مبنى لاختياره · ابنِ من الشريط السفلي</div>
+    </div>
+  </div>
+
+  <!-- online lobby -->
+  <div id="online" class="gone">
+    <div class="net-inner">
+      <h2>لعب أونلاين</h2>
+      <p class="net-sub">اتنين على نفس الخريطة، كل واحد مملكة. واحد يستضيف ويقول الكود للتاني، والتاني يكتبه ويضغط انضم.</p>
+      <div class="net-row">
+        <button id="btn-host" class="bigbtn">استضف</button>
+        <input id="net-code" maxlength="6" placeholder="الكود" autocomplete="off" spellcheck="false">
+        <button id="btn-join" class="bigbtn">انضم</button>
+      </div>
+      <div class="net-bigcode" id="net-bigcode"></div>
+      <div class="net-status" id="net-status">استضف أو اكتب كود صاحبك.</div>
+      <button id="btn-net-back" class="net-back">رجوع</button>
     </div>
   </div>
 
@@ -83,6 +103,7 @@
 
   <div id="errbox"></div>
 </div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

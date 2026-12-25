@@ -73,6 +73,8 @@ export class Game {
     this.decor = [];
     this.time = 0;
     this.over = null;
+    this.mySide = 0;          // the kingdom this phone plays
+    this.humanSides = [0];    // sides a person controls (the AI leaves them alone)
     // five kingdoms on one map: the player and four rival kings
     this.sides = [
       { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 240, gold: 180 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
@@ -985,7 +987,10 @@ export class Game {
 
   // ---------------- AI ----------------
   updateAI(dt) {
-    for (let side = 1; side < this.sides.length; side++) this.updateAIFor(side, dt);
+    for (let side = 1; side < this.sides.length; side++) {
+      if (this.humanSides && this.humanSides.indexOf(side) >= 0) continue;
+      this.updateAIFor(side, dt);
+    }
   }
 
   updateAIFor(side, dt) {

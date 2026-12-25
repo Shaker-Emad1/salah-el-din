@@ -477,7 +477,7 @@ export class Renderer {
     if (ui && ui.selected && ui.selected.building) {
       const b = ui.selected.building;
       const p = isoToScreen(b.gx + b.size / 2, b.gy + b.size / 2);
-      footprint(ctx, p.x, p.y, b.size, b.side === 0 ? '#e0b862' : '#e06a5a', 0.22);
+      footprint(ctx, p.x, p.y, b.size, b.side === this.game.mySide ? '#e0b862' : '#e06a5a', 0.22);
     }
     // move-order marker
     if (ui && ui.moveMarker && ui.moveMarker.t > 0) {
@@ -638,7 +638,7 @@ export class Renderer {
       mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
     }
     for (const u of game.units) {
-      mctx.fillStyle = u.side === 0 ? '#f2ffe0' : '#ffd9d2';
+      mctx.fillStyle = u.side === this.game.mySide ? '#f2ffe0' : '#ffd9d2';
       mctx.fillRect(u.x * s - 1, u.y * s - 1, 2, 2);
     }
     // viewport
