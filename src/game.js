@@ -58,7 +58,7 @@ export const BASES = [[5, 42], [44, 5], [44, 42], [5, 5], [42, 25]];
 
 export class Game {
   constructor(opts = {}) {
-    this.w = 56; this.h = 56;
+    this.w = 144; this.h = 144;
     this.seed = opts.seed || 20261225;
     this.events = [];
     this.onEvent = null;
@@ -242,7 +242,7 @@ export class Game {
     // or sea inside or right against its footprint
     {
       const [pbx, pby] = this.bases[0];
-      for (let y = pby - 4; y <= pby + 11; y++) for (let x = pbx - 4; x <= pbx + 11; x++) {
+      for (let y = pby - 8; y <= pby + 16; y++) for (let x = pbx - 8; x <= pbx + 16; x++) {
         if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
         const i = y * W + x;
         if (this.terrain[i] === T.WATER) this.terrain[i] = T.SAND;
@@ -305,7 +305,10 @@ export class Game {
   }
 
   nearBase(x, y, r) {
-    return dist(x, y, 9, 45) < r || dist(x, y, 45, 9) < r;
+    for (const [bx, by] of (this.bases || [])) {
+      if (dist(x, y, bx + 4, by + 4) < r + 5) return true;
+    }
+    return false;
   }
 
   idx(x, y) { return y * this.w + x; }
