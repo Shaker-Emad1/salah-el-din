@@ -393,13 +393,14 @@ export class Game {
     // ---- rocky hills in the far corners and a couple of oases ----
     {
       const ridges = [[9, 9], [W - 10, 9], [9, H - 10], [W - 10, H - 10], [W - 12, Math.round(H * 0.5)]];
-      for (let k = 0; k < 6; k++) {
-        ridges.push([Math.round(W * (0.18 + k * 0.13)), 8 + Math.round(rng.next() * 5)]);
-        ridges.push([W - 9 - Math.round(rng.next() * 5), Math.round(H * (0.16 + k * 0.13))]);
+      // a chain, not a carpet: a cluster every few tiles along the north and east edges
+      for (let k = 0; k < 10; k++) {
+        ridges.push([Math.round(10 + k * (W - 20) / 9 + (rng.next() - 0.5) * 3), 7 + Math.round(rng.next() * 3)]);
+        ridges.push([W - 7 - Math.round(rng.next() * 3), Math.round(10 + k * (H - 20) / 9 + (rng.next() - 0.5) * 3)]);
       }
       for (const [hx, hy] of ridges) {
-        for (let k = 0; k < 150; k++) {
-          const a = rng.next() * 6.28, r = Math.pow(rng.next(), 0.5) * 12;
+        for (let k = 0; k < 55; k++) {
+          const a = rng.next() * 6.28, r = Math.pow(rng.next(), 0.6) * 5.5;
           const x = Math.round(hx + Math.cos(a) * r), y = Math.round(hy + Math.sin(a) * r);
           if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
           const i = y * W + x;
