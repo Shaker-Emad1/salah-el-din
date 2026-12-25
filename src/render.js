@@ -385,16 +385,59 @@ export class Renderer {
     if (!game.roads || !game.roads.length) return;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    for (const pass of [{ w: 40, c: 'rgba(178,146,102,.30)' }, { w: 22, c: 'rgba(146,114,76,.34)' },
-                        { w: 7, c: 'rgba(176,148,104,.26)' }]) {
-      ctx.strokeStyle = pass.c; ctx.lineWidth = pass.w;
-      for (const pts of game.roads) {
+    const path = (pts, off) => {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p = isoToScreen(pts[i][0], pts[i][1]);
+        let nx = 0, ny = 0;
+        if (i < pts.length - 1) {
+          const q = isoToScreen(pts[i + 1][0], pts[i + 1][1]);
+          const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+          nx = -dy / l; ny = dx / l;
+        }
+        const x = p.x + nx * off, y = p.y + ny * off;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+    };
+    const rnd = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    for (const pts of game.roads) {
+      // soft shoulder, then the worn core: the track is a path, not a motorway
+      ctx.strokeStyle = 'rgba(150,120,82,.20)'; ctx.lineWidth = 24; path(pts, 0); ctx.stroke();
+      ctx.strokeStyle = 'rgba(170,139,96,.34)'; ctx.lineWidth = 11; path(pts, 0); ctx.stroke();
+      // two wheel ruts, a little uneven so the track never reads as a vector stroke
+      ctx.strokeStyle = 'rgba(96,74,48,.30)'; ctx.lineWidth = 2.4;
+      for (const side of [-3.1, 3.1]) {
         ctx.beginPath();
         for (let i = 0; i < pts.length; i++) {
           const p = isoToScreen(pts[i][0], pts[i][1]);
-          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          let nx = 0, ny = 0;
+          if (i < pts.length - 1) {
+            const q = isoToScreen(pts[i + 1][0], pts[i + 1][1]);
+            const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+            nx = -dy / l; ny = dx / l;
+          }
+          const wob = (rnd(i + side * 7) - 0.5) * 1.4;
+          const x = p.x + nx * (side + wob), y = p.y + ny * (side + wob);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.stroke();
+      }
+      // gravel kicked to both sides
+      ctx.fillStyle = 'rgba(92,72,46,.42)';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p = isoToScreen(pts[i][0], pts[i][1]);
+        const q = isoToScreen(pts[i + 1][0], pts[i + 1][1]);
+        const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+        const nx = -dy / l, ny = dx / l;
+        for (let g2 = 0; g2 < 2; g2++) {
+          const t = rnd(i * 3 + g2);
+          if (t > 0.62) continue;
+          const side = (g2 ? 1 : -1) * (5.2 + rnd(i + g2 * 11) * 4.5);
+          const x = p.x + nx * side + (rnd(i * 5 + g2) - 0.5) * l * 0.5;
+          const y = p.y + ny * side + (rnd(i * 7 + g2) - 0.5) * l * 0.5;
+          const r = 0.9 + rnd(i + g2 * 3) * 1.5;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
+        }
       }
     }
     ctx.restore();
@@ -405,7 +448,7 @@ export class Renderer {
     if (!bf) return;
     const z = this.cam.zoom * this.dpr;
     const cw = this.canvas.width, chh = this.canvas.height;
-    const OSD = 6;                                  // device px per sample
+    const OSD = 4;                                  // device px per sample
     const ow = Math.max(1, Math.ceil(cw / OSD)), oh = Math.max(1, Math.ceil(chh / OSD));
     const key = this.cam.x.toFixed(1) + ',' + this.cam.y.toFixed(1) + ',' + z + ',' + cw + ',' + chh;
     if (this._bioKey !== key || !this._bioOv) {
@@ -417,8 +460,8 @@ export class Renderer {
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
       // four real regions with a crisp but noisy border, not a soft wash
-      const bands = [[247, 233, 199], [216, 181, 128], [163, 143, 116], [104, 86, 66]];
-      const WET = [130, 104, 70];
+      const bands = [[238, 221, 184], [211, 176, 124], [163, 143, 116], [104, 86, 66]];
+      const WET = [116, 92, 62];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
         x = x < 0 ? 0 : x >= W ? W - 1 : x;
@@ -426,6 +469,15 @@ export class Renderer {
         return A[y * W + x];
       };
       const camX = this.cam.x, camY = this.cam.y;
+      // a fixed random table, indexed by world cell: the ground grain is locked to the
+      // map, so it never swims while the camera pans and costs one array read per sample
+      let tbl = this._grainTbl;
+      if (!tbl) {
+        tbl = this._grainTbl = new Float32Array(65536);
+        let sd = 20261226;
+        for (let i = 0; i < 65536; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; tbl[i] = sd / 0x7fffffff; }
+      }
+      const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
       for (let py = 0; py < oh; py++) {
         const sy = (py + 0.5) * OSD;
         const wy = (sy - chh / 2) / z + camY;
@@ -446,13 +498,39 @@ export class Renderer {
             (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
             (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
           const NB = bands.length - 1;
-          const q = Math.max(0, Math.min(1, bt / 3.6)) * NB;
-          const k = Math.min(NB - 1, Math.floor(q));
+          const gx = Math.floor(wx / 3.1), gy = Math.floor(wy / 3.1);
+          const px2 = Math.floor(wx / 2.3), py2 = Math.floor(wy / 2.3);
+          // no gradient between regions: the band value is nudged per pixel by a
+          // world-locked random, so the seam between two regions breaks into a ragged
+          // 2-3px dither along the real contour instead of a soft wash
+          const q = Math.max(0, Math.min(1, bt / 3.6)) * NB + (gr(px2, py2) - 0.5) * 0.022;
+          const k = Math.max(0, Math.min(NB - 1, Math.floor(q)));
           const fr = q - k;
-          const e2 = 0.12;                       // border softness inside one band
-          const f2 = Math.max(0, Math.min(1, (fr - (1 - e2)) / e2));
-          const c0 = bands[k], c1 = bands[k + 1];
-          const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
+          const inBorder = fr < 0.5 ? fr < 0.08 : fr > 0.92;
+          const c0 = bands[k];
+          let r0 = c0[0], g0 = c0[1], b0 = c0[2];
+
+          // ---- per-region ground detail, drawn into the same field ----
+          let dr = 0;
+          if (k === 0) {                              // light sand: wind ripples
+            const w2 = gr(gx >> 1, gy >> 1);
+            const rip = Math.sin((wy * 0.86 + wx * 0.30) * 0.62 + w2 * 3.4);
+            dr = (rip > 0.55 ? 6 : rip < -0.45 ? -7 : 0) + (gr(gx, gy) - 0.5) * 8;
+          } else if (k === 1) {                       // mid sand: grit
+            dr = (gr(gx, gy) - 0.5) * 15;
+            if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 13;
+          } else if (k === 2) {                       // rocky: pebbles and cracks
+            dr = (gr(gx, gy) - 0.5) * 27;
+            if (gr(gx >> 1, gy >> 1) > 0.86) dr -= 17;
+            const crack = Math.abs(Math.sin((wx * 0.52 - wy * 0.31) * 0.7 + gr(gx >> 2, gy >> 2) * 5.0));
+            if (crack < 0.07) dr -= 19;
+          } else {                                    // dark: heavy grit
+            dr = (gr(gx, gy) - 0.5) * 23;
+            if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 15;
+          }
+          if (inBorder && gr(gx, gy) > 0.88) dr -= 18;  // a few loose stones on the seam
+          r0 += dr; g0 += dr * 0.92; b0 += dr * 0.80;
+
           od[o] = r0 + (WET[0] - r0) * gv;
           od[o + 1] = g0 + (WET[1] - g0) * gv;
           od[o + 2] = b0 + (WET[2] - b0) * gv;
@@ -465,7 +543,7 @@ export class Renderer {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.88;
+    ctx.globalAlpha = 0.94;
     ctx.drawImage(this._bioOv, 0, 0, ow, oh, 0, 0, ow * OSD, oh * OSD);
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -510,8 +588,110 @@ export class Renderer {
       }
     }
     this.drawBiome(ctx);
+    this.drawGroundDetail(ctx);
     this.drawRoads(ctx);
     this.drawWater(ctx);
+  }
+
+
+  // readable ground detail at play zoom: the biome field decides the colour, this
+  // decides the material - wind ripples in the open sand, grit on the dark ground,
+  // cracks and pebbles in the rock. Density is set in screen space, so it stays a
+  // scatter and never lines up into a grid.
+  drawGroundDetail(ctx) {
+    const game = this.game;
+    const bt = game.bioT;
+    if (!bt) return;
+    const z = this.cam.zoom;
+    if (z < 0.38) return;
+    const cell = 46 / z;
+    const vw = this.w / z, vh = this.h / z;
+    const cx0 = Math.floor((this.cam.x - vw / 2) / cell) - 1, cx1 = Math.ceil((this.cam.x + vw / 2) / cell) + 1;
+    const cy0 = Math.floor((this.cam.y - vh / 2) / cell) - 1, cy1 = Math.ceil((this.cam.y + vh / 2) / cell) + 1;
+    if ((cx1 - cx0) * (cy1 - cy0) > 3000) return;
+    const hash = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const r0 = hash(cx, cy, 1), r1 = hash(cx, cy, 2), r2 = hash(cx, cy, 3), r3 = hash(cx, cy, 4), r4 = hash(cx, cy, 5);
+        const sx = (cx + 0.1 + r0 * 0.8) * cell, sy = (cy + 0.1 + r1 * 0.8) * cell;
+        const iso = screenToIso(sx, sy);
+        const tx = Math.floor(iso.x), ty = Math.floor(iso.y);
+        if (tx < 1 || ty < 1 || tx >= game.w - 1 || ty >= game.h - 1) continue;
+        const band = bt[ty * game.w + tx];
+        if (!(band >= 0)) continue;
+        // the same mapping the colour field uses, so the material always matches the
+        // region it sits on (bt runs 0..5, the field packs it into three bands)
+        const b = Math.min(2, Math.floor(Math.max(0, Math.min(1, band / 3.6)) * 3));
+
+        if (b === 0) {
+          // open light sand: long wind ripples, a lit crest with a shadow under it
+          for (let i = 0; i < 2; i++) {
+            const oy = (i * 0.5 + r2 * 0.4) * cell * 0.85;
+            const L = cell * (0.34 + r3 * 0.3);
+            const bx = sx - cell * 0.42, by = sy - cell * 0.32 + oy;
+            const amp = cell * (0.035 + r4 * 0.03);
+            for (const [col, wd, off] of [['rgba(255,252,238,.20)', 1.8, 0], ['rgba(140,112,74,.16)', 1.7, 2.0]]) {
+              ctx.strokeStyle = col; ctx.lineWidth = wd;
+              ctx.beginPath();
+              for (let k = 0; k <= 5; k++) {
+                const t = k / 5;
+                const px = bx + L * t, py = by + Math.sin(t * 5.4 + r3 * 6.28 + i) * amp + off;
+                if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.stroke();
+            }
+          }
+        } else if (b === 1) {
+          // darker sand: grit, small stones
+          const n = 3 + Math.floor(r2 * 4);
+          for (let i = 0; i < n; i++) {
+            const a1 = hash(cx * 3 + i, cy, 6), a2 = hash(cx, cy * 5 + i, 7);
+            const px = sx + (a1 - 0.5) * cell * 0.9, py = sy + (a2 - 0.5) * cell * 0.9;
+            const r = 1.1 + hash(i, cx + cy, 8) * 1.7;
+            ctx.fillStyle = 'rgba(96,78,50,.30)';
+            ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
+            ctx.fillStyle = 'rgba(255,248,226,.14)';
+            ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.4, r * 0.6, 0, 6.3); ctx.fill();
+          }
+        } else if (b === 2) {
+          // rock: a crack plus loose stones
+          ctx.strokeStyle = 'rgba(62,52,38,.20)'; ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          let px = sx - cell * 0.4, py = sy - cell * 0.2;
+          ctx.moveTo(px, py);
+          for (let k = 1; k <= 4; k++) {
+            px += cell * 0.14;
+            py += (hash(cx + k, cy, 9) - 0.5) * cell * 0.16;
+            ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          for (let i = 0; i < 3; i++) {
+            const a1 = hash(cx + i * 7, cy * 3, 10), a2 = hash(cx * 2, cy + i * 5, 11);
+            const qx = sx + (a1 - 0.5) * cell * 0.95, qy = sy + (a2 - 0.5) * cell * 0.95;
+            const r = 1.4 + hash(i, cx, cy) * 2.2;
+            ctx.fillStyle = 'rgba(52,44,32,.34)';
+            ctx.beginPath(); ctx.arc(qx, qy, r, 0, 6.3); ctx.fill();
+            ctx.fillStyle = 'rgba(232,224,204,.16)';
+            ctx.beginPath(); ctx.arc(qx - r * 0.35, qy - r * 0.45, r * 0.55, 0, 6.3); ctx.fill();
+          }
+        } else {
+          // dark ground: coarse gravel
+          const n = 2 + Math.floor(r2 * 3);
+          for (let i = 0; i < n; i++) {
+            const a1 = hash(cx + i * 11, cy, 12), a2 = hash(cx, cy * 7 + i, 13);
+            const px = sx + (a1 - 0.5) * cell * 0.9, py = sy + (a2 - 0.5) * cell * 0.9;
+            const r = 1.2 + hash(i, cx + 3, cy) * 1.9;
+            ctx.fillStyle = 'rgba(46,38,26,.30)';
+            ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
+            ctx.fillStyle = 'rgba(226,216,196,.12)';
+            ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.4, r * 0.55, 0, 6.3); ctx.fill();
+          }
+        }
+      }
+    }
+    ctx.restore();
   }
 
   // the river is composited through a blurred alpha mask: the tile staircase is
@@ -592,12 +772,15 @@ export class Renderer {
     // the alpha ramp by drawing the layer onto itself a few times. The half-alpha
     // contour stays where the real bank is, so the edge gets round without getting foggy.
     const tileScreen = HW * 2 * z;
-    const roundBlur = Math.min(26, Math.max(6, tileScreen * 0.30));
-    const sBlur = Math.min(16, Math.max(5, tileScreen * 0.22));
+    // a hard shore: only enough blur to round the diamond corners, then the alpha
+    // ramp is saturated by drawing the layer onto itself, which pulls the visible
+    // edge down to a few pixels instead of a fog bank
+    const roundBlur = Math.min(4.5, Math.max(1.2, tileScreen * 0.05));
+    const sBlur = Math.min(7, Math.max(2.5, tileScreen * 0.10));
     const bg = layer('_wb');
     bg.filter = `blur(${roundBlur.toFixed(1)}px)`; bg.drawImage(mask, 0, 0);
     bg.filter = 'none';
-    for (let i = 0; i < 3; i++) bg.drawImage(this._wb, 0, 0);
+    for (let i = 0; i < 4; i++) bg.drawImage(this._wb, 0, 0);
     const sg = layer('_ws'); sg.filter = `blur(${sBlur.toFixed(1)}px)`; sg.drawImage(mask, 0, 0);
     sg.filter = 'none';
 
@@ -609,7 +792,7 @@ export class Renderer {
 
     // 3. sand halo
     const sand = layer('_wsa');
-    sand.fillStyle = 'rgba(203,179,135,.95)'; sand.fillRect(0, 0, w, h);
+    sand.fillStyle = 'rgba(120,94,62,.92)'; sand.fillRect(0, 0, w, h);
     sand.globalCompositeOperation = 'destination-in';
     sand.drawImage(this._ws, 0, 0);
     sand.globalCompositeOperation = 'source-over';
@@ -618,13 +801,31 @@ export class Renderer {
     const wg = layer('_ww');
     const tex = Assets.tileCanvas && Assets.tileCanvas.water;
     if (tex) {
-      const step = Math.max(40, tex.width * z * 0.9);
-      let sx0 = (((ox - x0) % step) + step) % step - step;
-      const sy0 = (((oy - y0) % step) + step) % step - step;
-      for (let yy = sy0; yy < h; yy += step) {
-        for (let xx = sx0; xx < w; xx += step) wg.drawImage(tex, xx, yy, step, step);
+      // two passes at unrelated scales: one tiled texture shows its grid, two
+      // overlapping at different sizes only leave an interference, no repeat
+      const passes = [[Math.max(46, tex.width * z * 1.05), 0.52, 0],
+                      [Math.max(27, tex.width * z * 0.47), 0.44, 1]];
+      for (const [step, al, off] of passes) {
+        wg.globalAlpha = al;
+        let sx0 = ((((ox - x0) % step) + step) % step) - step + off * step * 0.37;
+        const sy0 = ((((oy - y0) % step) + step) % step) - step + off * step * 0.61;
+        for (let yy = sy0; yy < h; yy += step) {
+          for (let xx = sx0; xx < w; xx += step) wg.drawImage(tex, xx, yy, step, step);
+        }
       }
-      wg.globalAlpha = 0.5; wg.fillStyle = '#2f6b74'; wg.fillRect(0, 0, w, h); wg.globalAlpha = 1;
+      wg.globalAlpha = 0.62; wg.fillStyle = '#2f6b74'; wg.fillRect(0, 0, w, h); wg.globalAlpha = 1;
+      // one big slow swell crossing the water, instead of a repeating pattern
+      const tt = this._t || 0;
+      for (let i = 0; i < 3; i++) {
+        const ph = ((tt * 0.035 + i / 3) % 1);
+        const yy = ph * (h + 340) - 170;
+        wg.globalAlpha = 0.05 + 0.04 * Math.sin(ph * 3.14);
+        wg.fillStyle = '#d8efe8';
+        wg.beginPath();
+        wg.ellipse(w * (0.5 + 0.10 * Math.sin(tt * 0.06 + i * 2.1)), yy, w * 0.62, 22 + i * 8, 0, 0, 6.3);
+        wg.fill();
+      }
+      wg.globalAlpha = 1;
     } else {
       wg.fillStyle = '#33676f'; wg.fillRect(0, 0, w, h);
     }
@@ -632,15 +833,42 @@ export class Renderer {
     wg.drawImage(this._wb, 0, 0);
     wg.globalCompositeOperation = 'source-over';
 
+    // 5. dither: a 2px noise band just outside the shore, in water colour, so the
+    // coastline breaks up into pixels instead of ending on a smooth airbrush fade
+    if (!this._dith) {
+      const d = document.createElement('canvas');
+      d.width = 64; d.height = 64;
+      const dg = d.getContext('2d');
+      const im = dg.createImageData(64, 64);
+      for (let i = 0; i < 64 * 64; i++) {
+        const on = Math.random() < 0.5 ? 255 : 0;
+        im.data[i * 4] = 46; im.data[i * 4 + 1] = 96; im.data[i * 4 + 2] = 104;
+        im.data[i * 4 + 3] = on;
+      }
+      dg.putImageData(im, 0, 0);
+      this._dith = ctx.createPattern(d, 'repeat');
+    }
+    const dn = layer('_wd');
+    dn.globalAlpha = 0.85;
+    dn.fillStyle = this._dith; dn.fillRect(0, 0, w, h);
+    dn.globalAlpha = 1;
+    dn.globalCompositeOperation = 'destination-in';
+    dn.drawImage(this._ws, 0, 0);
+    dn.globalCompositeOperation = 'destination-out';
+    dn.drawImage(this._wb, 0, 0);
+    dn.globalCompositeOperation = 'source-over';
+
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this._wsa, x0, y0);
+    ctx.drawImage(this._wd, x0, y0);
     ctx.drawImage(this._ww, x0, y0);
     ctx.restore();
   }
 
   // ---------------- main draw ----------------
   draw(time, ui) {
+    this._t = time;
     const ctx = this.ctx, game = this.game;
     const z = this.cam.zoom * this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
