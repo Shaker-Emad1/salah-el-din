@@ -437,7 +437,11 @@ export class UI {
         else if (b.spent) ditchBtn = `<button data-ditch="1">عبّي القار<small>${dd.refill} قار</small></button>`;
         else ditchBtn = `<button data-ditch="1">ولّع القار<small>${dd.burnDmg} ضرر/ث</small></button>`;
       }
-      const demBtn = mine && b.type !== 'keep' ? `<button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (بترجع نص الموارد)</button>` : '';
+      const demBtn = mine && b.type !== 'keep'
+        ? (ditchBtn
+          ? `<button data-demolish="1" style="flex:1 1 46%">اهدم الخندق</button>`
+          : `<button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (بترجع نص الموارد)</button>`)
+        : '';
       if (ditchBtn || demBtn) html += `<div class="acts">${ditchBtn}${demBtn}</div>`;
       el.innerHTML = html;
       const ic = el.querySelector('.selico');
