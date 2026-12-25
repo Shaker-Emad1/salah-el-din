@@ -116,7 +116,7 @@ export class Renderer {
         if (t === T.WATER) {
           // inflate the diamond so a 1-3 tile channel reads as one surface, not puddles
           g.save();
-          g.translate(p.x, p.y); g.scale(1.14, 1.14); g.translate(-p.x, -p.y);
+          g.translate(p.x, p.y); g.scale(1.30, 1.30); g.translate(-p.x, -p.y);
           diamondPath(p.x, p.y);
           g.fillStyle = '#3c6b70'; g.fill();
           g.globalAlpha = 0.45; g.fillStyle = '#2b5358'; g.fill(); g.globalAlpha = 1;

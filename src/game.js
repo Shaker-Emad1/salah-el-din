@@ -167,7 +167,7 @@ export class Game {
             seen[ni] = 1; stack.push(ni);
           }
         }
-        if (region.length < 12) for (const i of region) this.terrain[i] = T.SAND;
+        if (region.length < 20) for (const i of region) this.terrain[i] = T.SAND;
       }
     }
 
