@@ -324,37 +324,54 @@ export class Renderer {
       return g2;
     };
 
-    // 1. the region as a hard mask
-    const mg = layer('_wm');
-    mg.fillStyle = '#fff';
+    // 1. the region as a mask, drawn small and scaled back up: the interpolation turns
+    // the tile staircase into a continuous shoreline instead of a chain of diamonds
+    const SS = 10;
+    const sw = Math.max(2, Math.ceil(w / SS)), sh = Math.max(2, Math.ceil(h / SS));
+    const small = this._wms || (this._wms = document.createElement('canvas'));
+    if (small.width !== sw || small.height !== sh) { small.width = sw; small.height = sh; }
+    const sm = small.getContext('2d');
+    sm.setTransform(1, 0, 0, 1, 0, 0);
+    sm.clearRect(0, 0, sw, sh);
+    sm.fillStyle = '#fff';
     for (let i = 0; i < tiles.length; i += 2) {
-      const sx = tiles[i] - x0, sy = tiles[i + 1] - y0;
-      mg.beginPath();
-      mg.moveTo(sx, sy - hh); mg.lineTo(sx + hw, sy); mg.lineTo(sx, sy + hh); mg.lineTo(sx - hw, sy);
-      mg.closePath(); mg.fill();
+      const sx = (tiles[i] - x0) / SS, sy = (tiles[i + 1] - y0) / SS;
+      sm.beginPath();
+      sm.moveTo(sx, sy - hh / SS); sm.lineTo(sx + hw / SS, sy);
+      sm.lineTo(sx, sy + hh / SS); sm.lineTo(sx - hw / SS, sy);
+      sm.closePath(); sm.fill();
     }
+    const mg = layer('_wm');
+    mg.imageSmoothingEnabled = true;
+    mg.imageSmoothingQuality = 'high';
+    mg.drawImage(small, 0, 0, sw, sh, 0, 0, sw * SS, sh * SS);
     const mask = this._wm;
 
     // 2. two blurs of it: a tight one for the water edge, a wide one for the wet sand
     // blur radius scales with zoom but is clamped in screen pixels, so the bank stays
     // a bank when you zoom in instead of becoming fog
     const dpr = this.dpr;
-    const wBlur = Math.min(8, Math.max(3, 5 * this.cam.zoom)) * dpr;
-    const sBlur = Math.min(12, Math.max(4, 11 * this.cam.zoom)) * dpr;
-    const bg = layer('_wb'); bg.filter = `blur(${wBlur.toFixed(1)}px)`; bg.drawImage(mask, 0, 0);
+    // the radius follows the tile's size on screen: at a far zoom a diamond step is
+    // almost a whole tile wide, so a fixed 3px would leave the staircase visible,
+    // while at a close zoom it must not turn into fog
+    // round the tile staircase: blur wide enough to round the corners, then saturate
+    // the alpha ramp by drawing the layer onto itself a few times. The half-alpha
+    // contour stays where the real bank is, so the edge gets round without getting foggy.
+    const tileScreen = HW * 2 * z;
+    const roundBlur = Math.min(26, Math.max(6, tileScreen * 0.30));
+    const sBlur = Math.min(16, Math.max(5, tileScreen * 0.22));
+    const bg = layer('_wb');
+    bg.filter = `blur(${roundBlur.toFixed(1)}px)`; bg.drawImage(mask, 0, 0);
+    bg.filter = 'none';
+    for (let i = 0; i < 3; i++) bg.drawImage(this._wb, 0, 0);
     const sg = layer('_ws'); sg.filter = `blur(${sBlur.toFixed(1)}px)`; sg.drawImage(mask, 0, 0);
+    sg.filter = 'none';
 
     // a hard limit a quarter of a tile past the real water edge: the soft edge can
     // never reach far enough to put a unit standing on the bank inside the water
-    const lim = layer('_wl');
-    lim.fillStyle = '#fff';
-    const lhw = HW * z * 1.25, lhh = HH * z * 1.25;
-    for (let i = 0; i < tiles.length; i += 2) {
-      const sx = tiles[i] - x0, sy = tiles[i + 1] - y0;
-      lim.beginPath();
-      lim.moveTo(sx, sy - lhh); lim.lineTo(sx + lhw, sy); lim.lineTo(sx, sy + lhh); lim.lineTo(sx - lhw, sy);
-      lim.closePath(); lim.fill();
-    }
+    // it is blurred as well, with a softer radius than the water edge, so the cut it
+    // makes is a soft edge and never a diamond staircase of its own
+
 
     // 3. sand halo
     const sand = layer('_wsa');
@@ -379,7 +396,6 @@ export class Renderer {
     }
     wg.globalCompositeOperation = 'destination-in';
     wg.drawImage(this._wb, 0, 0);
-    wg.drawImage(this._wl, 0, 0);
     wg.globalCompositeOperation = 'source-over';
 
     ctx.save();

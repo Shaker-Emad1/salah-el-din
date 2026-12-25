@@ -998,24 +998,26 @@ export class Game {
 
     const my = this.buildings.filter(b => b.side === side);
     const count = (t) => my.filter(b => b.type === t).length;
-    const buildingNow = my.filter(b => !b.done).length;
 
-    // 1. economy first, one construction at a time
+    // 1. economy first. Buildings go up instantly now, so the pacing comes from
+    // this cooldown rather than from a construction timer.
     let want = null;
-    if (buildingNow < 2 && my.length < 16) {
+    if (my.length < 18) {
       if (count('farm') < 2) want = 'farm';
       else if (count('woodcutter') < 2) want = 'woodcutter';
       else if (count('quarry') < 1) want = 'quarry';
       else if (count('house') < 3) want = 'house';
       else if (count('barracks') < 1) want = 'barracks';
       else if (count('farm') < 3) want = 'farm';
+      else if (count('blacksmith') < 1) want = 'blacksmith';
       else if (count('tower') < 3) want = 'tower';
       else if (count('house') < 5) want = 'house';
       else if (count('market') < 1) want = 'market';
+      else if (count('storage') < 2) want = 'storage';
     }
     if (want && this.canAfford(side, BUILDINGS[want].cost)) {
       const spot = this.findBuildSpot(side, want);
-      if (spot) this.placeBuilding(want, spot.x, spot.y, side);
+      if (spot && this.placeBuilding(want, spot.x, spot.y, side).ok) s.aiTimer = 9;
     }
 
     // 2. army
