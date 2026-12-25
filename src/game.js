@@ -357,14 +357,14 @@ export class Game {
     // courtyard life, kept tight against each keep so nothing stands alone on
     // bare sand: the fire, the cart and the people sit in the yard itself
     const yard = (cx, cy) => {
-      for (let i = 0; i < 4; i++) add('child', cx + rng.range(-1.4, 1.4), cy + 1.2 + rng.range(-0.7, 0.7), 1.6);
-      for (let i = 0; i < 4; i++) add('chicken', cx + rng.range(-1.6, 1.6), cy + 1.6 + rng.range(-0.7, 0.7), 1.2);
-      add('fire', cx - 1.1, cy + 1.3, 0);
-      add('cart', cx + 1.7, cy + 1.7, 0);
+      for (let i = 0; i < 6; i++) add('child', cx + rng.range(-1.6, 1.6), cy + rng.range(-1.2, 1.4), 2.2);
+      for (let i = 0; i < 6; i++) add('chicken', cx + rng.range(-1.8, 1.8), cy + rng.range(-1.4, 1.6), 1.6);
+      add('fire', cx - 0.4, cy + 0.2, 0);
+      add('cart', cx + 1.5, cy + 1.2, 0);
     };
     // every keep is 8x8 now: the yard life goes in the open courtyard in front
     // of the keep, where the camera is looking
-    for (const [bx, by] of this.bases) yard(bx + 5.2, by + 6.1);
+    for (const [bx, by] of this.bases) yard(bx + 4.0, by + 5.6);
   }
 
   // ---------------- buildings ----------------
