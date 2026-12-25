@@ -280,6 +280,7 @@ function loop(ts) {
 // ---------------- start ----------------
 document.getElementById('btn-play').onclick = () => {
   unlockAudio();
+  goFullscreen();
   document.getElementById('start').classList.add('gone');
   document.body.classList.add('playing');
   running = true;
@@ -287,6 +288,19 @@ document.getElementById('btn-play').onclick = () => {
     renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
   ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
 };
+
+// ---------------- PWA: offline cache + fullscreen ----------------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+}
 
 // ---------------- online ----------------
 function startOnline(role) {
