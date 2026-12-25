@@ -134,7 +134,7 @@ function bindInput() {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinchDist > 0) {
-        renderer.cam.zoom = clamp(renderer.cam.zoom * (d / pinchDist), 0.55, 1.9); renderer.userZoomed = true;
+        renderer.cam.zoom = clamp(renderer.cam.zoom * (d / pinchDist), 0.34, 1.9); renderer.userZoomed = true;
         renderer.clampCam();
       }
       pinchDist = d;
@@ -166,7 +166,7 @@ function bindInput() {
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    renderer.cam.zoom = clamp(renderer.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.55, 1.9); renderer.userZoomed = true;
+    renderer.cam.zoom = clamp(renderer.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.34, 1.9); renderer.userZoomed = true;
     renderer.clampCam();
   }, { passive: false });
 

@@ -143,10 +143,14 @@ const GLYPHS = {
   }
 };
 
+const SVG_HOME = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M12 3l9 7.4-1.6 2L12 6.2 4.6 12.4 3 10.4z" fill="currentColor"/>
+  <path d="M6 11.6V21h4.4v-5.2h3.2V21H18v-9.4z" fill="currentColor" opacity=".85"/></svg>`;
 const TABS = [
+  { id: 'home', label: 'سكن', icon: SVG_HOME },
   { id: 'eco', label: 'اقتصاد', icon: SVG_ECO },
   { id: 'mil', label: 'عسكري', icon: SVG_MIL },
-  { id: 'def', label: 'دفاعي', icon: SVG_DEF }
+  { id: 'def', label: 'دفاع', icon: SVG_DEF }
 ];
 const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', storage: '6', mill: '7', barracks: '1', blacksmith: '2', drill: '3', tower: '1', wall: '2', gate: '3' };
 
@@ -178,6 +182,7 @@ export class UI {
     this.cards = {};
     this.buildTabs();
     this.setTab('eco');
+    this.closeTray();          // start folded: the pill alone, like the reference
     this.lastRefresh = 0;
     this.hintsShown = {};
   }
@@ -195,6 +200,13 @@ export class UI {
   }
 
   setTab(id) {
+    // pressing the open category again folds the tray away
+    if (this.tab === id && this.trayOpen) { this.closeTray(); return; }
+    this.trayOpen = true;
+    const tray = document.getElementById('buildtray');
+    if (tray) tray.classList.remove('gone');
+    const hint = document.getElementById('buildhint');
+    if (hint) hint.classList.add('gone');
     this.tab = id;
     [...this.el.tabs.children].forEach((c, i) => c.classList.toggle('on', TABS[i].id === id));
     this.el.items.innerHTML = '';
@@ -253,12 +265,12 @@ export class UI {
   }
 
   refreshCosts() {
-    const res = this.game.sides[0].res;
+    const res = this.game.sides[this.game.mySide].res;
     for (const type in this.cards) {
       const c = this.cards[type];
       const cost = c.def.cost || {};
       const keys = Object.keys(cost);
-      const can = this.game.canAfford(0, cost);
+      const can = this.game.canAfford(this.game.mySide, cost);
       c.cost.innerHTML = keys.length
         ? keys.map(k => `<i class="${res[k] < cost[k] ? 'lack' : ''}">${cost[k]} ${labelOf(k)}</i>`).join('')
         : '<i>مجانًا</i>';
@@ -270,13 +282,23 @@ export class UI {
   startPlacing(type) {
     if (this.placing && this.placing.type === type) { this.placing = null; this.refreshCosts(); return; }
     const def = BUILDINGS[type];
-    if (!this.game.canAfford(0, def.cost)) { this.toast('الموارد مش مكفية لـ' + def.name, 'bad'); return; }
+    if (!this.game.canAfford(this.game.mySide, def.cost)) { this.toast('الموارد مش مكفية لـ' + def.name, 'bad'); return; }
     this.placing = { type, gx: 0, gy: 0 };
     this.refreshCosts();
     this.toast('اختار مكان ' + def.name, '');
   }
 
   cancelPlacing() {
+    this.placing = null;
+    this.refreshCosts();
+  }
+
+  closeTray() {
+    this.trayOpen = false;
+    const tray = document.getElementById('buildtray');
+    if (tray) tray.classList.add('gone');
+    const hint = document.getElementById('buildhint');
+    if (hint) hint.classList.remove('gone');
     this.placing = null;
     this.refreshCosts();
   }

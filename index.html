@@ -42,10 +42,23 @@
   <!-- selection / info panel -->
   <div id="selpanel" class="panel hidden"></div>
 
-  <!-- build bar -->
+  <!-- build tray: the buildings of the open category, above the pill -->
+  <div id="buildtray" class="gone"><div class="items" id="items"></div></div>
+  <div id="buildhint">اضغط من الشريط تحت لتبني</div>
+
+  <!-- build bar: portrait + four category tabs -->
   <div id="buildbar">
     <div class="tabs" id="tabs"></div>
-    <div class="items" id="items"></div>
+    <div class="portrait" title="قائد الجيش">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="31" fill="#2a1a0c"/>
+        <path d="M32 11c9.4 0 15.5 6.6 15.5 15.2V33H16.5v-6.8C16.5 17.6 22.6 11 32 11z" fill="#c9a24a"/>
+        <path d="M17 28h30" stroke="#7a5a1c" stroke-width="2.5"/>
+        <path d="M32 31c7.2 0 12 4.2 12 10.2V45c0 4.4-5.4 8-12 8s-12-3.6-12-8v-3.8C20 35.2 24.8 31 32 31z" fill="#e8d3a8"/>
+        <path d="M20 39c0-4.2 5.4-7.4 12-7.4S44 34.8 44 39v3H20z" fill="#7a4a22" opacity=".5"/>
+        <circle cx="32" cy="15" r="2.6" fill="#e0b862"/>
+      </svg>
+    </div>
   </div>
 
   <!-- minimap -->

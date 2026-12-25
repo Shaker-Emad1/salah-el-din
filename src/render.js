@@ -33,7 +33,7 @@ export class Renderer {
     c.style.width = w + 'px';
     c.style.height = h + 'px';
     this.w = w; this.h = h;
-    this.baseZoom = clamp(Math.min(w / 1150, h / 640), 0.52, 1.2);
+    this.baseZoom = clamp(Math.min(w / 1600, h / 780), 0.40, 1.1);
     if (!this.userZoomed) this.cam.zoom = this.baseZoom;
   }
 

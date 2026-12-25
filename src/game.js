@@ -12,12 +12,12 @@ const BLOCK_TERRAIN = { 3: 1, 4: 1, 5: 1 };
 
 export const BUILDINGS = {
   keep:       { name: 'الحصن', size: 4, hp: 3000, cost: {}, cat: 'castle', desc: 'قلب مملكتك، لو وقع خسرت.' },
-  house:      { name: 'البيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'eco', pop: 6, gold: 0.10, build: 8, desc: 'سكان أكتر وضريبة ذهب' },
+  house:      { name: 'البيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'home', pop: 6, gold: 0.10, build: 8, desc: 'سكان أكتر وضريبة ذهب' },
   farm:       { name: 'المزرعة', fem: true, size: 3, hp: 320, cost: { wood: 15 }, cat: 'eco', jobs: 2, jobKind: 'field', build: 9, desc: 'فلاحين بيزرعوا الأكل' },
   woodcutter: { name: 'الحطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'بيقطع الشجر ويجيب خشب' },
   quarry:     { name: 'المحجر', size: 2, hp: 300, cost: { wood: 20 }, cat: 'eco', jobs: 1, jobKind: 'rock', build: 9, desc: 'بيستخرج الحجر من الصخر' },
   market:     { name: 'السوق', size: 2, hp: 360, cost: { wood: 25 }, cat: 'eco', gold: 0.45, build: 10, desc: 'بيجيب ذهب أكتر من البيوت' },
-  storage:    { name: 'المخزن', size: 2, hp: 380, cost: { wood: 20, stone: 10 }, cat: 'eco', pop: 4, gold: 0.06, build: 9, desc: 'بيوسّع السكان ويحفظ الغلال' },
+  storage:    { name: 'المخزن', size: 2, hp: 380, cost: { wood: 20, stone: 10 }, cat: 'home', pop: 4, gold: 0.06, build: 9, desc: 'بيوسّع السكان ويحفظ الغلال' },
   mill:       { name: 'الطاحونة', fem: true, size: 2, hp: 300, cost: { wood: 18, stone: 8 }, cat: 'eco', food: 0.16, build: 8, desc: 'بتطحن الغلال وتزوّد الأكل لوحده' },
   barracks:   { name: 'الثكنة', fem: true, size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'بتدرّب الجنود' },
   blacksmith: { name: 'الحداد', size: 2, hp: 420, cost: { wood: 20, stone: 15 }, cat: 'mil', forge: 0.15, build: 11, desc: 'بيحدّد السلاح: جيشك بيضرب أقوى ١٥٪' },

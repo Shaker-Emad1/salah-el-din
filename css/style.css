@@ -142,9 +142,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 
 /* small screens */
 @media (max-width:760px){
-  #buildbar{height:100px}
-  .bcard{width:70px;height:86px}
-  .bcard canvas{width:54px;height:36px}
+  #buildbar{height:86px}
+  .bcard{width:66px;height:78px}
+  .bcard canvas{width:52px;height:38px}
   #minimap{width:104px;height:104px}
   #selpanel{width:200px;bottom:calc(112px + env(safe-area-inset-bottom))}
   #topbar .res{min-width:54px;font-size:12px;padding:3px 7px}
@@ -156,7 +156,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
   --stone-hi:#6d6558; --stone:#4b443a; --stone-lo:#2f2a22;
 }
 /* the bar itself: plank boards inside a stone-edged frame with gold inlay */
-#buildbar{height:124px}
+#buildbar{height:102px}
 #buildbar .items{
   padding:8px 10px;gap:8px;border-radius:10px;
   border:3px solid var(--wood-edge);
@@ -177,7 +177,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 }
 /* stone blocks for the group tabs */
 #buildbar .tabs .tab{
-  width:58px;height:64px;border-radius:9px;color:#e8d7b4;
+  width:50px;height:56px;border-radius:9px;color:#e8d7b4;
   border:2px solid var(--wood-edge);
   background-image:
     linear-gradient(180deg, rgba(255,255,255,.10), rgba(0,0,0,.28)),
@@ -193,13 +193,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
     linear-gradient(160deg, #8a6a3a, #6b4a22 60%, #3d2912);
   box-shadow: inset 0 0 0 2px rgba(240,205,130,.75), inset 0 2px 0 rgba(255,240,205,.28), 0 0 14px rgba(224,184,98,.35);
 }
-#buildbar .tabs .tab .tl{font-size:11.5px}
-#buildbar .tabs .tab .ti{height:22px}
-#buildbar .tabs .tab .ti svg{width:22px;height:22px}
+#buildbar .tabs .tab .tl{font-size:10px}
+#buildbar .tabs .tab .ti{height:19px}
+#buildbar .tabs .tab .ti svg{width:19px;height:19px}
 
 /* the building cards: wood panels with a gold inlay and a stone sill */
 .bcard{
-  width:98px;height:110px;padding:5px 4px 4px;border-radius:8px;
+  width:82px;height:90px;padding:4px 3px 3px;border-radius:8px;
   border:2px solid var(--wood-edge);
   background-image:
     linear-gradient(180deg, rgba(255,230,185,.14), rgba(0,0,0,.32)),
@@ -208,9 +208,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
   box-shadow: inset 0 0 0 1px rgba(224,184,98,.34), inset 0 1px 0 rgba(255,236,196,.18), 0 3px 9px rgba(0,0,0,.55);
 }
 .bcard:active{transform:translateY(1px)}
-.bcard canvas{width:84px;height:62px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
-.bcard .nm{font-size:11.5px;color:#f6e9cd;text-shadow:0 1px 0 rgba(0,0,0,.6)}
-.bcard .cost{font-size:9.5px;color:#cbb28a}
+.bcard canvas{width:68px;height:50px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.bcard .nm{font-size:10.5px;color:#f6e9cd;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.bcard .cost{font-size:9px;color:#cbb28a}
 .bcard .cost i.lack{color:#e58a72}
 .bcard .hk{color:#e8c477;text-shadow:0 1px 1px #000;font-size:10px}
 .bcard.sel{border-color:#f0cd82;box-shadow:inset 0 0 0 2px rgba(240,205,130,.9), 0 0 18px rgba(224,184,98,.5)}
@@ -307,9 +307,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 
 /* the frame carries padding, so the row needs the extra height back */
 @media (max-width:900px), (max-height:430px){
-  #buildbar{height:120px}
-  .bcard{height:92px}
-  .bcard canvas{height:46px}
+  #buildbar{height:98px}
+  .bcard{height:84px}
+  .bcard canvas{height:44px}
   #buildbar .tabs .tab{width:62px}
 }
 
@@ -332,3 +332,105 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 .net-status{font-size:13px;line-height:1.7;color:#cdb894;min-height:22px}
 .net-status.ok{color:#8fc46a}.net-status.bad{color:#e06a4a}.net-status.wait{color:var(--gold)}
 .net-back{margin-top:10px;background:none;border:0;color:#8c7a5f;font-family:inherit;font-size:12px;text-decoration:underline}
+
+/* ---------------- compact build bar + wider camera ----------------
+   the bar takes less of the screen so the map reads bigger; the frame keeps
+   its wood and gold, the cards just get shorter */
+#buildbar{height:90px;padding:4px 6px;gap:6px}
+#buildbar .tabs{gap:2px}
+#buildbar .tabs .tab{flex:1 1 0;min-height:0;padding:1px 3px;gap:0}
+#buildbar .tabs .tab .ti{height:12px}
+#buildbar .tabs .tab .ti svg{width:12px;height:12px}
+#buildbar .tabs .tab .tl{font-size:8.5px;line-height:1}
+.bcard{flex:1 1 72px;width:auto;height:70px;max-width:120px;padding:3px 3px 2px}
+.bcard canvas{width:58px;height:38px}
+.bcard .nm{font-size:9.5px}
+.bcard .cost{font-size:8.5px;gap:3px}
+.bcard .hk{font-size:9px}
+#buildbar .tabs .tab{width:50px}
+#buildbar .tabs .tab .ti{height:14px}
+#buildbar .tabs .tab .ti svg{width:13px;height:13px}
+#buildbar .tabs .tab .tl{font-size:9px}
+@media (max-width:900px),(max-height:430px){
+  #buildbar{height:84px;padding:3px 5px}
+  .bcard{flex:1 1 64px;width:auto;height:66px;max-width:104px}
+  .bcard canvas{width:52px;height:32px}
+  #buildbar .tabs .tab{width:46px}
+}
+
+/* ================= compact HUD: pill build bar =================
+   the reference: a small rounded bar with the captain's portrait and four
+   category tabs; the buildings of the open category pop up above it */
+#buildbar{
+  left:50%;right:auto;transform:translateX(-50%);
+  bottom:calc(8px + env(safe-area-inset-bottom));
+  width:auto;height:auto;min-height:0;padding:5px 7px;
+  flex-direction:row;align-items:center;gap:6px;border-radius:999px;
+}
+#buildbar .tabs{
+  flex-direction:row;align-items:center;gap:4px;height:auto;max-height:none;
+  justify-content:center;align-self:center;
+}
+#buildbar .tabs .tab{
+  width:62px;height:46px;flex:0 0 auto;border-radius:999px;padding:2px 4px;gap:0;
+}
+#buildbar .tabs .tab .ti{height:17px}
+#buildbar .tabs .tab .ti svg{width:16px;height:16px}
+#buildbar .tabs .tab .tl{font-size:9.5px;line-height:1.1}
+.portrait{
+  width:46px;height:46px;flex:0 0 auto;border-radius:50%;overflow:hidden;
+  border:2px solid #6b4a22;
+  box-shadow:inset 0 0 0 1px rgba(224,184,98,.55),0 3px 8px rgba(0,0,0,.6);
+}
+.portrait svg{width:100%;height:100%;display:block}
+
+/* the tray: buildings of the open category, in a wooden strip above the bar */
+#buildtray{
+  position:absolute;z-index:21;
+  bottom:calc(66px + env(safe-area-inset-bottom));
+  left:126px;right:126px;
+  transition:opacity .16s ease,transform .16s ease;
+}
+#buildtray.gone{opacity:0;transform:translateY(8px);pointer-events:none}
+#buildtray .items{
+  display:flex;gap:6px;justify-content:center;overflow-x:auto;overflow-y:hidden;
+  padding:6px;border-radius:12px;border:2px solid var(--wood-edge);
+  background-image:
+    radial-gradient(circle at 8px 8px, rgba(224,184,98,.5) 0 2.5px, rgba(0,0,0,0) 3px),
+    radial-gradient(circle at calc(100% - 8px) 8px, rgba(224,184,98,.5) 0 2.5px, rgba(0,0,0,0) 3px),
+    radial-gradient(circle at 8px calc(100% - 8px), rgba(224,184,98,.5) 0 2.5px, rgba(0,0,0,0) 3px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), rgba(224,184,98,.5) 0 2.5px, rgba(0,0,0,0) 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 1px, rgba(255,255,255,0) 1px 11px),
+    repeating-linear-gradient(90deg, var(--wood-hi) 0 44px, var(--wood) 44px 88px, var(--wood-lo) 88px 132px),
+    linear-gradient(180deg, rgba(255,224,175,.14), rgba(0,0,0,.34));
+  box-shadow:
+    inset 0 0 0 2px rgba(224,184,98,.42),
+    inset 0 3px 0 rgba(255,236,196,.14),
+    0 8px 22px rgba(0,0,0,.6);
+}
+#buildhint{
+  position:absolute;z-index:20;left:50%;transform:translateX(-50%);
+  bottom:calc(70px + env(safe-area-inset-bottom));
+  padding:5px 13px;border-radius:999px;font-size:11px;color:#f0dcb4;
+  background:rgba(18,12,7,.78);border:1px solid rgba(224,184,98,.35);
+  box-shadow:0 3px 10px rgba(0,0,0,.45);pointer-events:none;transition:opacity .2s;
+}
+#buildhint.gone{opacity:0}
+
+/* resources: separate rounded pills instead of one long slab */
+#topbar{left:auto;right:calc(8px + env(safe-area-inset-right));height:auto;padding:0;gap:6px;background:none;border:0;box-shadow:none}
+#topbar .res{
+  border-radius:999px;padding:4px 11px;min-width:0;
+  background:rgba(16,11,7,.8);
+  border:1px solid rgba(224,184,98,.45);
+  box-shadow:inset 0 0 0 1px rgba(255,226,175,.10),0 3px 9px rgba(0,0,0,.5);
+}
+#topbar .tbtn{border-radius:50%;width:34px;height:34px}
+
+/* minimap: a round card at the bottom-left */
+#minimap-wrap{
+  right:auto;left:calc(8px + env(safe-area-inset-left));
+  bottom:calc(8px + env(safe-area-inset-bottom));
+  border-radius:16px;border:2px solid var(--wood-edge);padding:3px;
+}
+#minimap{width:104px;height:104px;border-radius:13px}
