@@ -1210,15 +1210,24 @@ export class Game {
   findBuildSpot(side, type) {
     const keep = this.buildings.find(b => b.side === side && b.type === 'keep');
     const base = (this.bases && this.bases[side]) || [this.w / 2, this.h / 2];
-    const cx = keep ? keep.gx + 2 : base[0] + 2;
-    const cy = keep ? keep.gy + 2 : base[1] + 2;
-    for (let r = 3; r < 16; r++) {
+    const cx = keep ? keep.gx + keep.size / 2 : base[0] + 2;
+    const cy = keep ? keep.gy + keep.size / 2 : base[1] + 2;
+    // never let a village building sit inside the castle or lean on its wall:
+    // the search starts clear of the footprint and skips anything too close
+    const clearOfKeep = (gx, gy) => {
+      if (!keep) return true;
+      const s2 = BUILDINGS[type].size, m = 2;
+      return !(gx + s2 > keep.gx - m && gx < keep.gx + keep.size + m &&
+               gy + s2 > keep.gy - m && gy < keep.gy + keep.size + m);
+    };
+    const r0 = keep ? Math.ceil(keep.size / 2) + 2 : 3;
+    for (let r = r0; r < 20; r++) {
       const cands = [];
       for (let a = 0; a < 24; a++) {
         const ang = (a / 24) * Math.PI * 2 + r * 0.4;
         const gx = Math.round(cx + Math.cos(ang) * r);
         const gy = Math.round(cy + Math.sin(ang) * r);
-        if (this.footprintFree(type, gx, gy)) cands.push({ x: gx, y: gy });
+        if (this.footprintFree(type, gx, gy) && clearOfKeep(gx, gy)) cands.push({ x: gx, y: gy });
       }
       if (cands.length) return cands[Math.floor(Math.random() * cands.length)];
     }
