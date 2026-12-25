@@ -38,6 +38,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 .tbtn{width:38px;height:32px;border-radius:9px;border:1px solid var(--edge);background:rgba(0,0,0,.3);
   color:var(--text);font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .tbtn:active{background:rgba(224,184,98,.25)}
+#btn-sound{display:flex;align-items:center;justify-content:center}
+#btn-sound .sic{display:block}
+#btn-sound .off{display:none}
+#btn-sound.mute{color:#8a7a5c}
+#btn-sound.mute .on{display:none}
+#btn-sound.mute .off{display:inline}
 
 /* ---------- build bar ---------- */
 #buildbar{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(8px + env(safe-area-inset-right));

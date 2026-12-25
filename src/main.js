@@ -6,6 +6,7 @@ import { Art, Villager, Sheets } from './artsprites.js';
 import { Game, BUILDINGS, UNITS } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
+import { unlock as unlockAudio, play as playSfx, setMuted, isMuted } from './audio.js';
 
 const errbox = document.getElementById('errbox');
 function showErr(msg) {
@@ -33,14 +34,20 @@ async function boot() {
   renderer = new Renderer(canvas, game);
   ui = new UI(game, renderer);
   window.__game = game; window.__ui = ui; window.__r = renderer;
+  window.__audio = { unlock: unlockAudio, play: playSfx, setMuted, isMuted };
+  game.onSfx = (name, x, y) => playSfx(name, x, y, renderer.cam.x, renderer.cam.y, renderer.cam.zoom);
   if (location.search.includes('dbg')) renderer.debug = true;
   game.onEvent = (type, data) => {
     if (type === 'built' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
     if (type === 'trained' && data.unit.side === 0) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');
-    if (type === 'wave') ui.toast('جيش العدو جاي عليك!', 'bad');
+    if (type === 'wave') { ui.toast('جيش العدو جاي عليك!', 'bad'); playSfx('alarm'); }
     if (type === 'rival') { const nm = (game.sides[data.side] || {}).name || 'ملك'; ui.toast(nm + ' بيهجم على مملكة تانية', 'warn'); }
     if (type === 'over') endGame(data.result);
+    if (type === 'destroyed') { const b = data.building; playSfx('rumble', b.gx + b.size / 2, b.gy + b.size / 2); }
     if (type === 'destroyed' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' اتهدت' : ' اتهد'), 'bad'); }
+    if (type === 'placed') { const b = data.building; if (b.side === 0) playSfx('build', b.gx, b.gy); }
+    if (type === 'trained' && data.unit.side === 0) playSfx('ready');
+    if (type === 'built' && data.building.side === 0) playSfx('build', data.building.gx, data.building.gy);
   };
   bindInput();
   const q = new URLSearchParams(location.search);
@@ -267,6 +274,7 @@ function loop(ts) {
 
 // ---------------- start ----------------
 document.getElementById('btn-play').onclick = () => {
+  unlockAudio();
   document.getElementById('start').classList.add('gone');
   document.body.classList.add('playing');
   running = true;
@@ -274,6 +282,24 @@ document.getElementById('btn-play').onclick = () => {
     renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
   ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
 };
+
+// sound toggle: the audio context is unlocked by the first tap on the start button
+function paintSoundBtn() {
+  const b = document.getElementById('btn-sound');
+  if (!b) return;
+  b.classList.toggle('mute', isMuted());
+}
+const soundBtn = document.getElementById('btn-sound');
+if (soundBtn) {
+  paintSoundBtn();
+  soundBtn.onclick = (e) => {
+    e.stopPropagation();
+    unlockAudio();
+    setMuted(!isMuted());
+    paintSoundBtn();
+    if (!isMuted()) playSfx('coin');
+  };
+}
 
 window.addEventListener('resize', () => {
   if (renderer) { renderer.resize(); renderer.clampCam(); }

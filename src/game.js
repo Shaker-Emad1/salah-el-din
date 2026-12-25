@@ -48,6 +48,7 @@ export class Game {
   }
 
   emit(type, data) { if (this.onEvent) this.onEvent(type, data); else this.events.push({ type, data }); }
+  sfx(name, x, y) { if (this.onSfx) this.onSfx(name, x, y); }
 
   reset() {
     const W = this.w, H = this.h;
@@ -642,6 +643,7 @@ export class Game {
           if (t) {
             b.cd = def.rate;
             this.spawnProjectile(b.gx + b.size / 2, b.gy + b.size / 2, t, def.dmg, 'arrow', b.side);
+            this.sfx('bow', b.gx + b.size / 2, b.gy + b.size / 2);
           }
         }
       }
@@ -686,7 +688,7 @@ export class Game {
       // the arrow leaves on the release frame, halfway through the four-frame draw
       if (u.pending && u.atkAnim >= u.pending.at) {
         const pg = u.pending; u.pending = null;
-        if (pg.target && pg.target.hp > 0) this.spawnProjectile(u.x, u.y, pg.target, pg.dmg, 'arrow', pg.side);
+        if (pg.target && pg.target.hp > 0) { this.spawnProjectile(u.x, u.y, pg.target, pg.dmg, 'arrow', pg.side); this.sfx('bow', u.x, u.y); }
       }
       u.cd -= dt;
       const def = UNITS[u.type];
@@ -892,7 +894,7 @@ export class Game {
       u.anim += 1.6;
       u.atkAnim = 0.001;
       if (def.ranged) u.pending = { target: t, dmg: def.dmg, side: u.side, at: 0.5 };
-      else this.damage(t, def.dmg, u.side);
+      else { this.sfx('sword', u.x, u.y); this.damage(t, def.dmg, u.side); }
     }
   }
 
@@ -939,6 +941,7 @@ export class Game {
       p.y = p.sy + (p.ty - p.sy) * k;
       p.z = Math.sin(k * Math.PI) * p.arc;
       if (k >= 1) {
+        this.sfx('thud', p.tx, p.ty);
         if (p.target && p.target.hp > 0) this.damage(p.target, p.dmg, p.side);
         this.projectiles.splice(i, 1);
       }
