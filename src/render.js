@@ -194,7 +194,7 @@ export class Renderer {
     const bf = this.bioField();
     if (bf) {
       const OS = 8;                                  // device px per overlay sample
-      const ow = Math.ceil(c.width / OS), oh = Math.ceil(c.height / OS);
+      const ow = Math.max(1, Math.round(c.width / OS)), oh = Math.max(1, Math.round(c.height / OS));
       if (!this._ov || this._ov.width < ow || this._ov.height < oh) {
         this._ov = document.createElement('canvas');
         this._ov.width = Math.max(ow, 512); this._ov.height = Math.max(oh, 512);
@@ -202,8 +202,8 @@ export class Renderer {
       const ov = this._ov, og = ov.getContext('2d');
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
-      const stops = [[248, 234, 199], [228, 199, 148], [203, 165, 112],
-                     [170, 150, 122], [132, 107, 80], [143, 88, 52]];
+      const stops = [[252, 238, 206], [231, 203, 153], [199, 161, 107],
+                     [158, 138, 110], [117, 95, 71], [90, 72, 54]];
       const WET = [130, 104, 70];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
@@ -233,7 +233,7 @@ export class Renderer {
           const gv = Math.max(0, Math.min(1,
             (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
             (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
-          const t = Math.max(0, Math.min(1, bt / 4.6)) * (stops.length - 1);
+          const t = Math.max(0, Math.min(1, bt / 3.6)) * (stops.length - 1);
           const i0 = Math.min(stops.length - 1, Math.floor(t)), i1 = Math.min(stops.length - 1, i0 + 1);
           const f2 = t - i0, c0 = stops[i0], c1 = stops[i1];
           const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
@@ -247,7 +247,7 @@ export class Renderer {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = true;
       g.globalAlpha = 0.88;
-      g.drawImage(ov, 0, 0, ow, oh, 0, 0, ow * OS, oh * OS);
+      g.drawImage(ov, 0, 0, ow, oh, 0, 0, c.width, c.height);
       g.globalAlpha = 1;
     }
 
