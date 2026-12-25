@@ -69,7 +69,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 
 /* ---------- selection panel ---------- */
 #selpanel{position:absolute;left:calc(8px + env(safe-area-inset-left));bottom:calc(124px + env(safe-area-inset-bottom));
-  width:236px;padding:10px;z-index:19;font-size:12px}
+  width:236px;padding:10px;z-index:19;font-size:12px;max-height:calc(100vh - 210px);overflow-y:auto}
 #selpanel h3{margin:0 0 2px;font-size:14px;display:flex;align-items:center;gap:6px}
 #selpanel .hpbar{height:6px;border-radius:4px;background:rgba(0,0,0,.5);overflow:hidden;margin:5px 0 7px}
 #selpanel .hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#7fbf5a,#b7e08a);transition:width .2s}
@@ -90,7 +90,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 #minimap{width:132px;height:132px;border-radius:9px;display:block;cursor:pointer}
 
 /* ---------- toasts ---------- */
-#toasts{position:absolute;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+#toasts{position:absolute;top:calc(64px + env(safe-area-inset-top));max-height:calc(100vh - 190px);overflow:hidden;left:50%;transform:translateX(-50%);
   display:flex;flex-direction:column;gap:6px;align-items:center;z-index:30;pointer-events:none;width:min(92vw,520px)}
 .toast{background:rgba(20,15,10,.9);border:1px solid var(--edge);border-radius:10px;padding:6px 14px;font-size:12.5px;
   font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .22s ease-out;max-width:100%}

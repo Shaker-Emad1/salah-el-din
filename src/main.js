@@ -34,11 +34,11 @@ async function boot() {
   ui = new UI(game, renderer);
   window.__game = game; window.__ui = ui; window.__r = renderer;
   game.onEvent = (type, data) => {
-    if (type === 'built' && data.building.side === 0) ui.toast('خلص ' + BUILDINGS[data.building.type].name, 'good');
-    if (type === 'trained' && data.unit.side === 0) ui.toast('اتدرّب ' + UNITS[data.unit.type].name, 'good');
-    if (type === 'wave') ui.toast('جيش العدو بيتحرك نحوك!', 'bad');
+    if (type === 'built' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
+    if (type === 'trained' && data.unit.side === 0) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');
+    if (type === 'wave') ui.toast('جيش العدو جاي عليك!', 'bad');
     if (type === 'over') endGame(data.result);
-    if (type === 'destroyed' && data.building.side === 0) ui.toast('اتهدم ' + BUILDINGS[data.building.type].name, 'bad');
+    if (type === 'destroyed' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' اتهدت' : ' اتهد'), 'bad'); }
   };
   bindInput();
   const q = new URLSearchParams(location.search);
@@ -63,11 +63,11 @@ async function boot() {
 function endGame(result) {
   const el = document.getElementById('start');
   document.getElementById('start-hint').textContent = result === 'win'
-    ? 'كسّرت حصن العدو. المملكة خلصت على إيدك.'
+    ? 'حصن العدو وقع في إيدك.'
     : 'حصنك وقع. جرّب تاني بجيش أقوى وبيوت أكتر.';
   const h1 = el.querySelector('h1');
   h1.textContent = result === 'win' ? 'انتصار!' : 'خسارة';
-  el.querySelector('.sub').textContent = result === 'win' ? 'الله أكبر، الحمد لله' : 'المعركة لسه ما خلصتش';
+  el.querySelector('.sub').textContent = result === 'win' ? 'المملكة كلها بقت لك' : 'حصنك وقع، جرّب تاني بجيش أقوى';
   el.querySelector('#btn-play').textContent = 'العب تاني';
   el.classList.remove('gone');
   el.querySelector('#btn-play').onclick = () => {
@@ -179,7 +179,7 @@ function bindInput() {
   };
   document.getElementById('btn-pause').onclick = togglePause;
   document.getElementById('btn-menu').onclick = () => {
-    ui.toast('اللعبة: صلاح الدين — اضغط ⏸ للإيقاف، واسحب الخريطة للتحريك', '');
+    ui.toast('اسحب الخريطة تحركها، و ⏸ توقف اللعب', '');
   };
 
   // minimap navigation
@@ -200,7 +200,7 @@ function bindInput() {
 function togglePause() {
   paused = !paused;
   document.getElementById('btn-pause').textContent = paused ? '▶' : '⏸';
-  ui.toast(paused ? 'اللعبة متوقفة' : 'يلا نكمل', '');
+  ui.toast(paused ? 'اللعبة واقفة' : 'يلا نكمل', '');
 }
 
 function handleTap(px, py) {
@@ -214,7 +214,7 @@ function handleTap(px, py) {
     if (!r.ok) { ui.toast(r.why, 'bad'); return; }
     if (!isTouchLike) ui.cancelPlacing();
     ui.select({ kind: 'building', building: r.building });
-    ui.hint('build', 'الفلاحين هيبدأوا يبنوا. ابنِ بيوت أكتر عشان السكان يزيدوا');
+    ui.hint('build', 'الفلاحين هيبدأوا يبنوا. ابني بيوت أكتر عشان السكان يزيدوا');
     return;
   }
   const hit = game.pick(w.x, w.y);
@@ -240,7 +240,7 @@ function handleTap(px, py) {
   if (hit.kind === 'ground') { ui.selectNone(); return; }
   ui.select(hit);
   if (hit.kind === 'unit' && hit.unit.side === 0 && hit.unit.type === 'peasant') {
-    ui.hint('peasant', 'الفلاح بيشتغل لوحده في أقرب مبنى محتاج عامل');
+    ui.hint('peasant', 'الفلاح بيروح لوحده على أقرب مبنى محتاج عامل');
   }
 }
 
@@ -266,7 +266,7 @@ document.getElementById('btn-play').onclick = () => {
   document.body.classList.add('playing');
   running = true;
   renderer.centerOn(9, 45);
-  ui.toast('ابنِ مزرعة وحطاب وبيوت… وابعت الجيش يكسّر حصن العدو', 'good');
+  ui.toast('ابني مزرعة وحطاب وبيوت، وابعت جيشك يهد حصن العدو', 'good');
 };
 
 window.addEventListener('resize', () => {

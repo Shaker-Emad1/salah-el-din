@@ -121,7 +121,7 @@ export class UI {
   startPlacing(type) {
     if (this.placing && this.placing.type === type) { this.placing = null; this.refreshCosts(); return; }
     const def = BUILDINGS[type];
-    if (!this.game.canAfford(0, def.cost)) { this.toast('الموارد مش كفاية لـ' + def.name, 'bad'); return; }
+    if (!this.game.canAfford(0, def.cost)) { this.toast('الموارد مش مكفية لـ' + def.name, 'bad'); return; }
     this.placing = { type, gx: 0, gy: 0 };
     this.refreshCosts();
     this.toast('اختار مكان ' + def.name, '');
@@ -170,8 +170,8 @@ export class UI {
       let html = `<h3><canvas class="selico" width="96" height="66" style="width:48px;height:33px;vertical-align:middle"></canvas>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
       html += `<div class="hpbar ${mine ? '' : 'enemy'}"><i style="width:${clamp(b.hp / b.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>${def.desc || ''}</span></div>`;
-      if (!b.done) html += `<div class="row"><span>البناء</span><b>${Math.round(b.progress * 100)}%</b></div>`;
-      if (def.jobs) html += `<div class="row"><span>عمّال</span><b>${b.workers.length}/${def.jobs}</b></div>`;
+      if (!b.done) html += `<div class="row"><span>البناء خلص</span><b>${Math.round(b.progress * 100)}%</b></div>`;
+      if (def.jobs) html += `<div class="row"><span>العمال</span><b>${b.workers.length}/${def.jobs}</b></div>`;
       if (mine && b.type === 'barracks' && b.done) {
         html += `<div class="acts">`;
         for (const t of ['spearman', 'archer', 'knight']) {
@@ -182,10 +182,10 @@ export class UI {
         html += `</div>`;
         if (b.queue.length) {
           const q = b.queue[0];
-          html += `<div class="q">جاري التدريب: ${UNITS[q.type].name} — ${Math.round((1 - q.t / q.total) * 100)}% ${b.queue.length > 1 ? `(+${b.queue.length - 1})` : ''}</div>`;
+          html += `<div class="q">بيتدرب: ${UNITS[q.type].name} — ${Math.round((1 - q.t / q.total) * 100)}% ${b.queue.length > 1 ? `(+${b.queue.length - 1})` : ''}</div>`;
         }
       }
-      if (mine && b.type !== 'keep') html += `<div class="acts"><button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (نصف الموارد)</button></div>`;
+      if (mine && b.type !== 'keep') html += `<div class="acts"><button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (بترجع نص الموارد)</button></div>`;
       el.innerHTML = html;
       const ic = el.querySelector('.selico');
       if (ic) this.drawIcon(ic, b.type);
@@ -207,9 +207,9 @@ export class UI {
       html += `<div class="hpbar ${u.side === 0 ? '' : 'enemy'}"><i style="width:${clamp(u.hp / u.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>الصحة</span><b>${Math.round(u.hp)}/${u.maxHp}</b></div>`;
       html += `<div class="row"><span>الضرر</span><b>${def.dmg}</b></div>`;
-      if (u.job) html += `<div class="row"><span>شغّال في</span><b>${BUILDINGS[u.job.building.type].name}</b></div>`;
+      if (u.job) html += `<div class="row"><span>شغال في</span><b>${BUILDINGS[u.job.building.type].name}</b></div>`;
       if (u.buildTarget) html += `<div class="row"><span>بيبني</span><b>${BUILDINGS[u.buildTarget.type].name}</b></div>`;
-      if (u.side === 0) html += `<div class="q">اضغط على الأرض لأمر الحركة، وعلى عدو للهجوم</div>`;
+      if (u.side === 0) html += `<div class="q">دوس على الأرض يتحرك، ودوس على عدو يهجم</div>`;
       el.innerHTML = html;
     }
   }

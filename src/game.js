@@ -8,23 +8,23 @@ export const T = { GRASS: 0, DIRT: 1, SAND: 2, WATER: 3, TREE: 4, ROCK: 5, BUSH:
 const BLOCK_TERRAIN = { 3: 1, 4: 1, 5: 1 };
 
 export const BUILDINGS = {
-  keep:       { name: 'الحصن', size: 4, hp: 3000, cost: {}, cat: 'castle', desc: 'قلب مملكتك. لو وقعت خسرت.' },
-  house:      { name: 'بيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'eco', pop: 6, gold: 0.10, build: 8, desc: '+٦ سكان وضريبة ذهب' },
-  farm:       { name: 'مزرعة', size: 3, hp: 320, cost: { wood: 15 }, cat: 'eco', jobs: 2, jobKind: 'field', build: 9, desc: 'فلاحان يزرعان الطعام' },
-  woodcutter: { name: 'حطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'يقطع الشجر ويجيب خشب' },
-  quarry:     { name: 'محجر', size: 2, hp: 300, cost: { wood: 20 }, cat: 'eco', jobs: 1, jobKind: 'rock', build: 9, desc: 'ينحت الحجر من الصخر' },
-  market:     { name: 'سوق', size: 2, hp: 360, cost: { wood: 25 }, cat: 'eco', gold: 0.45, build: 10, desc: 'ذهب أكتر من البيوت' },
-  barracks:   { name: 'ثكنة', size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'تدرّب الجنود' },
-  tower:      { name: 'برج', size: 2, hp: 550, cost: { wood: 10, stone: 25 }, cat: 'mil', range: 6.6, dmg: 7, rate: 1.3, build: 10, desc: 'يرمي السهام على الأعداء' },
-  wall:       { name: 'سور', size: 1, hp: 500, cost: { stone: 6 }, cat: 'mil', build: 2.5, desc: 'يسد الطريق على العدو' },
-  gate:       { name: 'بوابة', size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'mil', build: 6, desc: 'سور بيدخل منه جيشك' }
+  keep:       { name: 'الحصن', size: 4, hp: 3000, cost: {}, cat: 'castle', desc: 'قلب مملكتك، لو وقع خسرت.' },
+  house:      { name: 'البيت', size: 2, hp: 400, cost: { wood: 10, stone: 5 }, cat: 'eco', pop: 6, gold: 0.10, build: 8, desc: 'سكان أكتر وضريبة ذهب' },
+  farm:       { name: 'المزرعة', fem: true, size: 3, hp: 320, cost: { wood: 15 }, cat: 'eco', jobs: 2, jobKind: 'field', build: 9, desc: 'فلاحين بيزرعوا الأكل' },
+  woodcutter: { name: 'الحطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'بيقطع الشجر ويجيب خشب' },
+  quarry:     { name: 'المحجر', size: 2, hp: 300, cost: { wood: 20 }, cat: 'eco', jobs: 1, jobKind: 'rock', build: 9, desc: 'بيستخرج الحجر من الصخر' },
+  market:     { name: 'السوق', size: 2, hp: 360, cost: { wood: 25 }, cat: 'eco', gold: 0.45, build: 10, desc: 'بيجيب ذهب أكتر من البيوت' },
+  barracks:   { name: 'الثكنة', fem: true, size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'بتدرّب الجنود' },
+  tower:      { name: 'البرج', size: 2, hp: 550, cost: { wood: 10, stone: 25 }, cat: 'mil', range: 6.6, dmg: 7, rate: 1.3, build: 10, desc: 'بيرمي سهام على الأعداء' },
+  wall:       { name: 'السور', size: 1, hp: 500, cost: { stone: 6 }, cat: 'mil', build: 2.5, desc: 'بيسد الطريق على العدو' },
+  gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'mil', build: 6, desc: 'سور بيعدي منه جيشك' }
 };
 
 export const UNITS = {
-  peasant: { name: 'فلاح', hp: 26, speed: 1.55, dmg: 2, range: 0.9, rate: 1.2, pop: 1, cost: {} },
-  spearman:{ name: 'رمّاح', hp: 78, speed: 1.45, dmg: 9, range: 1.15, rate: 1.15, pop: 1, cost: { gold: 12, food: 6, wood: 5 }, time: 7, aggro: 7 },
-  archer:  { name: 'رامي', hp: 52, speed: 1.5, dmg: 7, range: 5.4, rate: 1.6, pop: 1, cost: { gold: 14, food: 6, wood: 10 }, time: 8, aggro: 6.5, ranged: true },
-  knight:  { name: 'فارس', hp: 150, speed: 1.95, dmg: 17, range: 1.2, rate: 1.05, pop: 2, cost: { gold: 34, food: 14, stone: 12 }, time: 14, aggro: 8 }
+  peasant: { name: 'الفلاح', hp: 26, speed: 1.55, dmg: 2, range: 0.9, rate: 1.2, pop: 1, cost: {} },
+  spearman:{ name: 'حامل الرمح', hp: 78, speed: 1.45, dmg: 9, range: 1.15, rate: 1.15, pop: 1, cost: { gold: 12, food: 6, wood: 5 }, time: 7, aggro: 7 },
+  archer:  { name: 'الرامي', hp: 52, speed: 1.5, dmg: 7, range: 5.4, rate: 1.6, pop: 1, cost: { gold: 14, food: 6, wood: 10 }, time: 8, aggro: 6.5, ranged: true },
+  knight:  { name: 'الفارس', hp: 150, speed: 1.95, dmg: 17, range: 1.2, rate: 1.05, pop: 2, cost: { gold: 34, food: 14, stone: 12 }, time: 14, aggro: 8 }
 };
 
 const KIND_TERRAIN = { tree: T.TREE, rock: T.ROCK, bush: T.BUSH };
