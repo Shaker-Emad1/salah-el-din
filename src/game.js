@@ -508,7 +508,7 @@ export class Game {
   }
 
   // ---------------- pathfinding ----------------
-  findPath(sx, sy, tx, ty, maxNodes = 9000) {
+  findPath(sx, sy, tx, ty, maxNodes = 40000) {
     const W = this.w, H = this.h;
     sx = Math.round(sx); sy = Math.round(sy);
     tx = Math.round(tx); ty = Math.round(ty);
