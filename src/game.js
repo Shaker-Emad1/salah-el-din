@@ -32,6 +32,9 @@ const KIND_RES = { tree: 'wood', rock: 'stone', bush: 'food', field: 'food' };
 
 let uid = 1;
 
+// five kingdoms: player south-west, four rival kings around the map
+export const BASES = [[5, 42], [44, 5], [44, 42], [5, 5], [42, 25]];
+
 export class Game {
   constructor(opts = {}) {
     this.w = 56; this.h = 56;
@@ -62,9 +65,13 @@ export class Game {
     this.decor = [];
     this.time = 0;
     this.over = null;
+    // five kingdoms on one map: the player and four rival kings
     this.sides = [
-      { id: 0, res: { wood: 260, stone: 160, food: 220, gold: 160 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
-      { id: 1, res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 70 }
+      { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 220, gold: 160 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
+      { id: 1, name: 'ملك الشمال', col: '#e06a5a', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 70 },
+      { id: 2, name: 'ملك الشرق', col: '#d9a441', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 80 },
+      { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 90 },
+      { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 100 }
     ];
     this.generate();
     this.spawnStart();
@@ -91,15 +98,19 @@ export class Game {
     }
     // winding river across the map (diagonal) + banks
     let rx = 6;
+    this.riverRx = new Float32Array(H);
     for (let y = 0; y < H; y++) {
-      rx += (rng.next() - 0.42) * 1.5;
-      rx = clamp(rx, 8, W - 12);
-      const wdt = 1 + Math.round(fbm(y * 0.15, 3, this.seed + 3, 2) * 1.6);
-      for (let k = -wdt; k <= wdt; k++) {
+      rx += (rng.next() - 0.42) * 1.5 + Math.sin(y * 0.19) * 0.55 + Math.cos(y * 0.07) * 0.4;
+      rx = clamp(rx, 17, W - 17);
+      // a channel needs width to read as water in an isometric view:
+      // three tiles minimum, five where the river slows and spreads
+      this.riverRx[y] = rx;
+      const half = fbm(y * 0.15, 3, this.seed + 3, 2) > 0.54 ? 2 : 1;
+      for (let k = -half - 1; k <= half + 1; k++) {
         const x = Math.round(rx + k);
         if (x < 0 || x >= W) continue;
         const i = y * W + x;
-        this.terrain[i] = Math.abs(k) >= wdt ? T.SAND : T.WATER;
+        this.terrain[i] = Math.abs(k) > half ? T.SAND : T.WATER;
       }
     }
     // stitch the river: every row must overlap the row above it, otherwise the
@@ -124,11 +135,9 @@ export class Game {
     // fords: guaranteed crossings so armies can reach the other side
     for (const frac of [0.3, 0.62, 0.86]) {
       const fy = Math.floor(H * frac);
-      for (let y = fy; y <= fy; y++) {
-        for (let x = 0; x < W; x++) {
-          const i = y * W + x;
-          if (this.terrain[i] === T.WATER) this.terrain[i] = T.SAND;
-        }
+      for (let x = 0; x < W; x++) {
+        const i = fy * W + x;
+        if (this.terrain[i] === T.WATER) this.terrain[i] = T.SAND;
       }
     }
 
@@ -145,7 +154,17 @@ export class Game {
         this.terrain[i] = T.GRASS;
       }
     };
-    clearBase(9, 45, 9); clearBase(45, 9, 9);
+    // five kingdoms: the player's village sits on the riverbank so the water is
+    // part of the view he opens the game to, the four rivals hold the far corners
+    const rxHome = Math.round(this.riverRx[Math.min(H - 1, Math.round(H * 0.78))]);
+    this.bases = [
+      [clamp(rxHome - 9, 3, W - 14), Math.round(H * 0.78)],
+      [W - 12, 5],
+      [W - 12, H - 12],
+      [4, 5],
+      [W - 13, Math.round(H * 0.45)]
+    ];
+    for (const [bx, by] of this.bases) clearBase(bx + 2, by + 2, 7);
 
     // flood fill the water: any pond smaller than a real channel becomes sand,
     // so no single teal tile ever floats alone in the desert
@@ -230,16 +249,16 @@ export class Game {
 
   // ---------------- start positions ----------------
   spawnStart() {
-    this.addBuilding('keep', 7, 43, 0, true);
-    this.addBuilding('keep', 45, 7, 1, true);
-    // starting kit
-    this.addBuilding('house', 12, 44, 0, true);
-    this.addBuilding('woodcutter', 12, 40, 0, true);
-    this.addBuilding('house', 42, 10, 1, true);
-    this.addBuilding('woodcutter', 42, 6, 1, true);
-    for (let i = 0; i < 5; i++) this.spawnUnit('peasant', 0, 9 + (i % 3), 47 + Math.floor(i / 3));
-    for (let i = 0; i < 5; i++) this.spawnUnit('peasant', 1, 46 + (i % 3), 11 + Math.floor(i / 3));
-    for (let i = 0; i < 2; i++) this.spawnUnit('spearman', 1, 45 + i, 12);
+    for (const s of this.sides) {
+      const [bx, by] = this.bases[s.id];
+      this.addBuilding('keep', bx, by, s.id, true);
+      const spot = (t) => this.findBuildSpot(s.id, t);
+      const h = spot('house'); if (h) this.addBuilding('house', h.x, h.y, s.id, true);
+      const w = spot('woodcutter'); if (w) this.addBuilding('woodcutter', w.x, w.y, s.id, true);
+      const f = spot('farm'); if (f) this.addBuilding('farm', f.x, f.y, s.id, true);
+      for (let i = 0; i < 4; i++) this.spawnUnit('peasant', s.id, bx + 2 + (i % 2), by + 3 + Math.floor(i / 2));
+      if (s.id > 0) for (let i = 0; i < 2; i++) this.spawnUnit('spearman', s.id, bx + 3 + i, by + 4);
+    }
     this.buildDecor();
   }
 
@@ -965,13 +984,18 @@ export class Game {
 
   // ---------------- AI ----------------
   updateAI(dt) {
-    const s = this.sides[1];
+    for (let side = 1; side < this.sides.length; side++) this.updateAIFor(side, dt);
+  }
+
+  updateAIFor(side, dt) {
+    const s = this.sides[side];
+    if (!this.buildings.some(b => b.side === side && b.type === 'keep')) return;
     s.aiTimer -= dt;
     s.attackTimer -= dt;
     if (s.aiTimer > 0) return;
     s.aiTimer = 3.5;
 
-    const my = this.buildings.filter(b => b.side === 1);
+    const my = this.buildings.filter(b => b.side === side);
     const count = (t) => my.filter(b => b.type === t).length;
     const buildingNow = my.filter(b => !b.done).length;
 
@@ -988,36 +1012,36 @@ export class Game {
       else if (count('house') < 5) want = 'house';
       else if (count('market') < 1) want = 'market';
     }
-    if (want && this.canAfford(1, BUILDINGS[want].cost)) {
-      const spot = this.findBuildSpot(1, want);
-      if (spot) this.placeBuilding(want, spot.x, spot.y, 1);
+    if (want && this.canAfford(side, BUILDINGS[want].cost)) {
+      const spot = this.findBuildSpot(side, want);
+      if (spot) this.placeBuilding(want, spot.x, spot.y, side);
     }
 
     // 2. army
     const bar = my.find(b => b.type === 'barracks' && b.done);
     if (bar && bar.queue.length < 2) {
-      const mil = this.units.filter(u => u.side === 1 && u.type !== 'peasant').length;
+      const mil = this.units.filter(u => u.side === side && u.type !== 'peasant').length;
       const type = mil % 3 === 2 ? 'archer' : 'spearman';
-      if (this.popUsed(1) < this.sides[1].popCap - 1) this.trainUnit(bar, type);
+      if (this.popUsed(side) < s.popCap - 1) this.trainUnit(bar, type);
     }
 
-    // 3. attack waves
-    const army = this.units.filter(u => u.side === 1 && u.type !== 'peasant');
+    // 3. attack waves, at whichever kingdom is closest
+    const army = this.units.filter(u => u.side === side && u.type !== 'peasant');
     const need = 4 + s.wave * 2;
     if (army.length >= need && s.attackTimer <= 0) {
       s.wave++;
       s.attackTimer = 75;
-      const target = this.pickAttackTarget(0);
+      const target = this.pickAttackTarget(side);
       if (target) {
         this.attackTarget(army, target);
-        this.emit('wave', { n: s.wave });
+        if (side === 0) this.emit('wave', { n: s.wave });
+        else this.emit('rival', { side, n: s.wave });
       }
     }
   }
 
   pickAttackTarget(side) {
-    const enemySide = side === 0 ? 1 : 0;
-    const bs = this.buildings.filter(b => b.side === enemySide);
+    const bs = this.buildings.filter(b => b.side !== side);
     if (!bs.length) return null;
     const myKeep = this.buildings.find(b => b.side === side && b.type === 'keep');
     const ox = myKeep ? myKeep.gx : this.w / 2, oy = myKeep ? myKeep.gy : this.h / 2;
@@ -1032,8 +1056,9 @@ export class Game {
 
   findBuildSpot(side, type) {
     const keep = this.buildings.find(b => b.side === side && b.type === 'keep');
-    const cx = keep ? keep.gx + 2 : (side === 0 ? 9 : 45);
-    const cy = keep ? keep.gy + 2 : (side === 0 ? 45 : 9);
+    const base = (this.bases && this.bases[side]) || [this.w / 2, this.h / 2];
+    const cx = keep ? keep.gx + 2 : base[0] + 2;
+    const cy = keep ? keep.gy + 2 : base[1] + 2;
     for (let r = 3; r < 16; r++) {
       const cands = [];
       for (let a = 0; a < 24; a++) {
@@ -1048,10 +1073,12 @@ export class Game {
   }
 
   checkEnd() {
-    const p = this.buildings.some(b => b.side === 0 && b.type === 'keep');
-    const e = this.buildings.some(b => b.side === 1 && b.type === 'keep');
-    if (!p) { this.over = 'lose'; this.emit('over', { result: 'lose' }); }
-    else if (!e) { this.over = 'win'; this.emit('over', { result: 'win' }); }
+    if (this.over) return;
+    const alive = (side) => this.buildings.some(b => b.side === side && b.type === 'keep');
+    if (!alive(0)) { this.over = 'lose'; this.emit('over', { result: 'lose' }); return; }
+    let rivals = 0;
+    for (let i = 1; i < this.sides.length; i++) if (alive(i)) rivals++;
+    if (rivals === 0) { this.over = 'win'; this.emit('over', { result: 'win' }); }
   }
 
   // ---------------- picking ----------------

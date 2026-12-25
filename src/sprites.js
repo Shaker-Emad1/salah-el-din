@@ -155,7 +155,10 @@ export function drawBush(ctx, x, y, v = 0.5) {
 // ---------- units ----------
 const SIDE_COL = [
   { cloth: '#2f6b4f', trim: '#e8d9a8', metal: '#c9ced6', skin: '#c98f63' },
-  { cloth: '#8c2f2f', trim: '#f0d9a0', metal: '#b9bec6', skin: '#b87f57' }
+  { cloth: '#8c2f2f', trim: '#f0d9a0', metal: '#b9bec6', skin: '#b87f57' },
+  { cloth: '#9a6f1f', trim: '#f3e3b0', metal: '#b9bec6', skin: '#c08a5e' },
+  { cloth: '#4b2f6b', trim: '#e6d3f0', metal: '#b9bec6', skin: '#b8815a' },
+  { cloth: '#1f5a7a', trim: '#cfe6f0', metal: '#b9bec6', skin: '#c08a5e' }
 ];
 
 export function drawUnit(ctx, u, time) {

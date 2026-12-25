@@ -38,6 +38,7 @@ async function boot() {
     if (type === 'built' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
     if (type === 'trained' && data.unit.side === 0) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');
     if (type === 'wave') ui.toast('جيش العدو جاي عليك!', 'bad');
+    if (type === 'rival') { const nm = (game.sides[data.side] || {}).name || 'ملك'; ui.toast(nm + ' بيهجم على مملكة تانية', 'warn'); }
     if (type === 'over') endGame(data.result);
     if (type === 'destroyed' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' اتهدت' : ' اتهد'), 'bad'); }
   };
@@ -57,6 +58,8 @@ async function boot() {
       game.recalcPop();
       for (let i = 0; i < 60; i++) game.update(0.05);
     }
+    const kp = game.buildings.find(b => b.side === 0 && b.type === 'keep');
+    renderer.centerOn(kp ? kp.gx + 1 : 9, kp ? kp.gy + 2 : 45);
   }
   requestAnimationFrame(loop);
 }
@@ -77,7 +80,8 @@ function endGame(result) {
     ui.placing = null;
     el.classList.add('gone');
     document.body.classList.add('playing');
-    renderer.centerOn(9, 45);
+    const kp0 = game.buildings.find(b => b.side === 0 && b.type === 'keep');
+    renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
   };
 }
 
@@ -266,8 +270,9 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('start').classList.add('gone');
   document.body.classList.add('playing');
   running = true;
-  renderer.centerOn(9, 45);
-  ui.toast('ابني مزرعة وحطاب وبيوت، وابعت جيشك يهد حصن العدو', 'good');
+  const kp0 = game.buildings.find(b => b.side === 0 && b.type === 'keep');
+    renderer.centerOn(kp0 ? kp0.gx + 1 : 9, kp0 ? kp0.gy + 2 : 45);
+  ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
 };
 
 window.addEventListener('resize', () => {

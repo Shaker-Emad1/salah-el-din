@@ -43,10 +43,13 @@ export class Renderer {
   }
 
   clampCam() {
-    const p0 = isoToScreen(0, this.game.h), p1 = isoToScreen(this.game.w, 0);
-    const pad = 120;
-    this.cam.x = clamp(this.cam.x, p0.x - pad, p1.x + pad);
-    this.cam.y = clamp(this.cam.y, p0.y - pad, p1.y + pad);
+    // the map's iso corners: the left/right extremes come from the far corners,
+    // the top/bottom extremes from the near and far corner of the diamond
+    const left = isoToScreen(0, this.game.h), right = isoToScreen(this.game.w, 0);
+    const top = isoToScreen(0, 0), bottom = isoToScreen(this.game.w, this.game.h);
+    const pad = 140;
+    this.cam.x = clamp(this.cam.x, left.x - pad, right.x + pad);
+    this.cam.y = clamp(this.cam.y, top.y - pad, bottom.y + pad);
   }
 
   worldToScreen(gx, gy) {
@@ -106,6 +109,40 @@ export class Renderer {
       g.lineTo(px - HW, py);
       g.closePath();
     };
+    // ---- water: one merged surface for the whole channel ----
+    // every water tile is a subpath of a single path, filled once, so the channel
+    // is one continuous sheet of water instead of a row of separate diamonds
+    const waterPath = () => {
+      const pth = new Path2D();
+      for (let y = oy - 1; y <= oy + tiles; y++) {
+        for (let x = ox - 1; x <= ox + tiles; x++) {
+          if (!game.inBounds(x, y)) continue;
+          if (game.terrain[game.idx(x, y)] !== T.WATER) continue;
+          const p = isoToScreen(x + 0.5, y + 0.5);
+          pth.moveTo(p.x, p.y - HH);
+          pth.lineTo(p.x + HW, p.y);
+          pth.lineTo(p.x, p.y + HH);
+          pth.lineTo(p.x - HW, p.y);
+          pth.closePath();
+        }
+      }
+      return pth;
+    };
+    const wp = waterPath();
+    // bank first, then the water: the fill covers the inner half of each stroke,
+    // so only the outside edge of the channel keeps the sand and shallow bands
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(196,176,132,.9)'; g.lineWidth = 11; g.stroke(wp);
+    g.strokeStyle = 'rgba(150,205,198,.85)'; g.lineWidth = 5; g.stroke(wp);
+    if (Assets.pat && Assets.pat.water) {
+      g.fillStyle = Assets.pat.water; g.fill(wp);
+      g.globalAlpha = 0.58; g.fillStyle = '#2f6b74'; g.fill(wp); g.globalAlpha = 1;
+    } else {
+      g.fillStyle = '#33676f'; g.fill(wp);
+    }
+    g.restore();
+
     for (let y = oy; y < oy + tiles; y++) {
       for (let x = ox; x < ox + tiles; x++) {
         if (!game.inBounds(x, y)) continue;
@@ -114,22 +151,7 @@ export class Renderer {
         const p = isoToScreen(x + 0.5, y + 0.5);
         const v = game.variant[i];
         if (t === T.WATER) {
-          // inflate the diamond so a 1-3 tile channel reads as one surface, not puddles
-          g.save();
-          g.translate(p.x, p.y); g.scale(1.30, 1.30); g.translate(-p.x, -p.y);
-          diamondPath(p.x, p.y);
-          g.fillStyle = '#3c6b70'; g.fill();
-          g.globalAlpha = 0.45; g.fillStyle = '#2b5358'; g.fill(); g.globalAlpha = 1;
-          g.restore();
-          // depth: darker towards the middle of the channel
-          let neighbours = 0;
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            if (game.terrainAt(x + dx, y + dy) === T.WATER) neighbours++;
-          }
-          if (neighbours >= 3) {
-            g.save(); diamondPath(p.x, p.y);
-            g.globalAlpha = 0.35; g.fillStyle = '#22454b'; g.fill(); g.restore();
-          }
+          continue;
         } else if (t === T.ROCK) {
           g.save(); diamondPath(p.x, p.y);
           g.fillStyle = '#8f8878'; g.fill(); g.restore();
@@ -351,7 +373,7 @@ export class Renderer {
           const w = 16;
           ctx.fillStyle = 'rgba(0,0,0,.55)';
           ctx.fillRect(it.x - w / 2, it.y - 26, w, 3);
-          ctx.fillStyle = u.side === 0 ? '#8fc46a' : '#e06a5a';
+          ctx.fillStyle = (game.sides[u.side] || game.sides[0]).col;
           ctx.fillRect(it.x - w / 2, it.y - 26, w * clamp(u.hp / u.maxHp, 0, 1), 3);
         }
       } else if (it.kind === 'decor') {
@@ -455,11 +477,11 @@ export class Renderer {
       }
     }
     for (const b of game.buildings) {
-      mctx.fillStyle = b.side === 0 ? '#8fc46a' : '#e06a5a';
+      mctx.fillStyle = (game.sides[b.side] || game.sides[0]).col;
       mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
     }
     for (const u of game.units) {
-      mctx.fillStyle = u.side === 0 ? '#d8f0b8' : '#ffb4a4';
+      mctx.fillStyle = u.side === 0 ? '#f2ffe0' : '#ffd9d2';
       mctx.fillRect(u.x * s - 1, u.y * s - 1, 2, 2);
     }
     // viewport
