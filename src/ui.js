@@ -4,6 +4,7 @@
 import { BUILDINGS, UNITS } from './game.js';
 import { fmt, clamp, isoToScreen } from './util.js';
 import { drawBuilding } from './buildings_draw.js';
+import { Art, buildingSpriteName } from './artsprites.js';
 
 const TABS = [
   { id: 'eco', label: 'اقتصاد', icon: '🌾' },
@@ -82,6 +83,16 @@ export class UI {
   drawIcon(cv, type) {
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
+    // real sprite thumbnail when the art set covers this building
+    const fake = { type, side: 0, hp: BUILDINGS[type].hp, maxHp: BUILDINGS[type].hp };
+    const sname = buildingSpriteName(fake);
+    const art = sname && Art.sprites[sname];
+    if (art) {
+      const sc = Math.min((cv.width * 0.96) / art.w, (cv.height * 0.96) / art.h);
+      const dw = art.w * sc, dh = art.h * sc;
+      ctx.drawImage(art.img, (cv.width - dw) / 2, cv.height - dh - 1, dw, dh);
+      return;
+    }
     const size = BUILDINGS[type].size;
     const scale = type === 'wall' ? 1.5 : type === 'keep' ? 0.62 : 1.0;
     ctx.save();
@@ -156,7 +167,7 @@ export class UI {
       const b = s.building;
       const def = BUILDINGS[b.type];
       const mine = b.side === 0;
-      let html = `<h3>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
+      let html = `<h3><canvas class="selico" width="96" height="66" style="width:48px;height:33px;vertical-align:middle"></canvas>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
       html += `<div class="hpbar ${mine ? '' : 'enemy'}"><i style="width:${clamp(b.hp / b.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>${def.desc || ''}</span></div>`;
       if (!b.done) html += `<div class="row"><span>البناء</span><b>${Math.round(b.progress * 100)}%</b></div>`;
@@ -176,6 +187,8 @@ export class UI {
       }
       if (mine && b.type !== 'keep') html += `<div class="acts"><button data-demolish="1" style="flex:1 1 100%">اهدم المبنى (نصف الموارد)</button></div>`;
       el.innerHTML = html;
+      const ic = el.querySelector('.selico');
+      if (ic) this.drawIcon(ic, b.type);
       el.querySelectorAll('[data-train]').forEach(btn => {
         btn.onclick = () => {
           const r = this.game.trainUnit(b, btn.dataset.train);

@@ -32,12 +32,12 @@ export const Art = {
 
 // building type -> sprite name, per side (side 1 = European faction art)
 const BUILDING_ART = {
-  0: { keep: '01-castle-gate', gate: '01-castle-gate', barracks: '02-barracks', farm: '03-farm-saqiya', house: '04-villager-house', woodcutter: '04-villager-house', wall: 'w1-wall-intact' },
+  0: { keep: '10-keep', gate: '01-castle-gate', barracks: '02-barracks', farm: '03-farm-saqiya', house: '04-villager-house', woodcutter: '04-villager-house', wall: 'w1-wall-intact' },
   1: { keep: 'eu1-gatehouse', gate: 'eu1-gatehouse', barracks: 'eu2-barracks', house: 'eu3-house', woodcutter: 'eu3-house', wall: 'eu4-wall-v2' }
 };
 // how wide the sprite's base is drawn relative to the footprint width
 const WIDTH_MULT = {
-  keep: 0.80, gate: 1.0, barracks: 0.93, farm: 1.0, house: 1.0, woodcutter: 1.0, wall: 1.0, tower: 1.0, quarry: 1.0, market: 1.0
+  keep: 0.86, gate: 1.0, barracks: 0.93, farm: 1.0, house: 1.0, woodcutter: 1.0, wall: 1.0, tower: 1.0, quarry: 1.0, market: 1.0
 };
 
 export function buildingSpriteName(b) {
@@ -154,5 +154,23 @@ export function drawVillager(ctx, u, time) {
   const ax = cell / 2, ay = cell - 6;       // anchor inside the cell
   ctx.drawImage(Villager.img, col * cell, row * cell, cell, cell,
     gx - ax * scale, gy - ay * scale, dw, dh);
+  return true;
+}
+
+
+// standing poses for units whose 8-direction sheets have not landed yet
+const UNIT_ART = { spearman: '06-spearman', archer: '07-archer', knight: '06-spearman' };
+const PEASANT_ART = ['08-porter', '09-villager-woman', '05-villager'];
+
+export function drawUnitIdleArt(ctx, u, time) {
+  const name = u.type === 'peasant'
+    ? PEASANT_ART[u.id % PEASANT_ART.length]
+    : UNIT_ART[u.type];
+  if (!name || !Art.has(name)) return false;
+  const a = Art.sprites[name];
+  const targetH = u.type === 'peasant' ? 46 : 54;
+  const sc = targetH / a.h;
+  const dw = a.w * sc, dh = a.h * sc;
+  ctx.drawImage(a.img, u.sx - dw / 2, u.sy - dh * 0.94, dw, dh);
   return true;
 }

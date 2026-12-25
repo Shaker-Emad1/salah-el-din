@@ -6,9 +6,9 @@ import { TILE_W, TILE_H, HW, HH, isoToScreen, screenToIso, Assets, clamp, fbm } 
 import { T, BUILDINGS, UNITS } from './game.js';
 import { drawTree, drawRock, drawBush, drawUnit, drawDecor } from './sprites.js';
 import { drawBuilding, footprint, selectionRing, drawHpBar } from './buildings_draw.js';
-import { Art, drawBuildingSprite, drawNatureSprite, drawVillager } from './artsprites.js';
+import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleArt } from './artsprites.js';
 
-const CH = 12; // tiles per terrain chunk
+const CH = 8; // tiles per terrain chunk
 
 export class Renderer {
   constructor(canvas, game) {
@@ -44,7 +44,7 @@ export class Renderer {
 
   clampCam() {
     const p0 = isoToScreen(0, this.game.h), p1 = isoToScreen(this.game.w, 0);
-    const pad = 220;
+    const pad = 120;
     this.cam.x = clamp(this.cam.x, p0.x - pad, p1.x + pad);
     this.cam.y = clamp(this.cam.y, p0.y - pad, p1.y + pad);
   }
@@ -63,7 +63,7 @@ export class Renderer {
 
   // ---------------- terrain ----------------
   chunkCanvas(cx, cy, tv) {
-    const S = Math.min(2, this.dpr);           // bake at device pixels
+    const S = Math.min(1.5, this.dpr);         // bake at device pixels
     const key = cx + ',' + cy + ',' + S;
     const cached = this.chunks.get(key);
     if (cached && cached.tv === tv) return cached;
@@ -81,17 +81,8 @@ export class Renderer {
     const offY = -origin.y;
     const game = this.game;
 
-    // clip everything to the map diamond
-    const mapC = [isoToScreen(0, 0), isoToScreen(game.w, 0), isoToScreen(game.w, game.h), isoToScreen(0, game.h)];
     g.save();
-    g.beginPath();
-    g.moveTo((mapC[0].x + offX) * S, (mapC[0].y + offY) * S);
-    g.lineTo((mapC[1].x + offX) * S, (mapC[1].y + offY) * S);
-    g.lineTo((mapC[2].x + offX) * S, (mapC[2].y + offY) * S);
-    g.lineTo((mapC[3].x + offX) * S, (mapC[3].y + offY) * S);
-    g.closePath();
-    g.clip();
-    // ---- ground: one continuous texture across the whole map ----
+    // ---- ground: one continuous texture that runs past the map edge ----
     const tex = (Assets.tileCanvas && (Assets.tileCanvas.dirt || Assets.tileCanvas.grass));
     if (tex) {
       const tw = tex.width, th = tex.height;
@@ -211,6 +202,35 @@ export class Renderer {
       }
     }
     g.globalCompositeOperation = 'source-over';
+
+    // ---- river continues past the map edge so the water never stops dead ----
+    for (let y = oy; y < oy + tiles; y++) {
+      if (y < 0 || y >= game.h) continue;
+      for (const [edgeX, dir] of [[0, -1], [game.w - 1, 1]]) {
+        if (game.terrainAt(edgeX, y) !== T.WATER) continue;
+        for (let k = 1; k <= 6; k++) {
+          const px2 = edgeX + dir * k;
+          const p = isoToScreen(px2 + 0.5, y + 0.5);
+          g.save(); diamondPath(p.x, p.y);
+          g.fillStyle = k > 3 ? 'rgba(44,86,92,.85)' : '#3c6b70';
+          g.fill(); g.restore();
+        }
+      }
+    }
+    for (let x = ox; x < ox + tiles; x++) {
+      if (x < 0 || x >= game.w) continue;
+      for (const [edgeY, dir] of [[0, -1], [game.h - 1, 1]]) {
+        if (game.terrainAt(x, edgeY) !== T.WATER) continue;
+        for (let k = 1; k <= 6; k++) {
+          const py2 = edgeY + dir * k;
+          const p = isoToScreen(x + 0.5, py2 + 0.5);
+          g.save(); diamondPath(p.x, p.y);
+          g.fillStyle = k > 3 ? 'rgba(44,86,92,.85)' : '#3c6b70';
+          g.fill(); g.restore();
+        }
+      }
+    }
+    // soft edge shading so the eye stays on the playable map
     g.restore();
 
     const entry = { canvas: c, tv, ox, oy, wpx, hpx };
@@ -226,21 +246,24 @@ export class Renderer {
     const vw = this.w / z, vh = this.h / z;
     const wx = this.cam.x - vw / 2, wy = this.cam.y - vh / 2;
     const nCh = Math.ceil(game.w / CH);
-    if (this.chunks.size > 14) {
+    if (this.chunks.size > 12) {
       for (const [k, e] of this.chunks) {
         const ox2 = isoToScreen(e.ox, e.oy);
         const dx2 = ox2.x - CH * HW;
         if (dx2 + e.wpx < wx - 900 || dx2 > wx + vw + 900 || ox2.y + e.hpx < wy - 900 || ox2.y > wy + vh + 900) this.chunks.delete(k);
       }
     }
-    for (let cy = 0; cy < nCh; cy++) {
-      for (let cx = 0; cx < nCh; cx++) {
+    for (let cy = -1; cy <= nCh; cy++) {
+      for (let cx = -1; cx <= nCh; cx++) {
         const origin = isoToScreen(cx * CH, cy * CH);
-        const entry = this.chunkCanvas(cx, cy, tv);
         const dx = origin.x - CH * HW;
-        const dy = origin.y - 0;
-        if (dx + entry.wpx < wx - 60 || dx > wx + vw + 60) continue;
-        if (dy + entry.hpx < wy - 60 || dy > wy + vh + 60) continue;
+        const dy = origin.y;
+        const wpx = (CH + CH) * HW + TILE_W;
+        const hpx = (CH + CH) * HH + TILE_H;
+        // cull BEFORE building anything
+        if (dx + wpx < wx - 40 || dx > wx + vw + 40) continue;
+        if (dy + hpx < wy - 40 || dy > wy + vh + 40) continue;
+        const entry = this.chunkCanvas(cx, cy, tv);
         ctx.drawImage(entry.canvas, dx, dy, entry.wpx, entry.hpx);
       }
     }
@@ -348,7 +371,14 @@ export class Renderer {
       } else if (it.kind === 'unit') {
         const u = it.u;
         if (u.selected) selectionRing(ctx, it.x, it.y, 9, '#e0b862', time);
-        if (!(u.type === 'peasant' && drawVillager(ctx, u, time))) drawUnit(ctx, u, time);
+        const moving = u.state === 'move' || u.state === 'wander' || u.state === 'job' || u.state === 'build' || u.state === 'buildwork';
+        if (u.type === 'peasant') {
+          if (!drawVillager(ctx, u, time)) drawUnit(ctx, u, time);
+        } else if (!moving && drawUnitIdleArt(ctx, u, time)) {
+          /* standing pose from the art set */
+        } else {
+          drawUnit(ctx, u, time);
+        }
         if (u.hp < u.maxHp) {
           const w = 16;
           ctx.fillStyle = 'rgba(0,0,0,.55)';
