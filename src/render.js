@@ -16,12 +16,34 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.game = game;
     this.cam = { x: 0, y: 0, zoom: 1 };
+    this.tracks = this.makeTracks();
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.chunks = new Map();
     this.lastTV = -1;
     this.w = 0; this.h = 0;
     this.resize();
     this.centerOn(9, 45);
+  }
+
+  // worn cart tracks: a handful of wandering paths, fixed by the map seed
+  makeTracks() {
+    const out = [];
+    let seed = 987654321;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    for (let n = 0; n < 6; n++) {
+      let x = 6 + rnd() * (this.game.w - 12), y = 6 + rnd() * (this.game.h - 12);
+      let ang = rnd() * 6.28;
+      const pts = [];
+      for (let k = 0; k < 34; k++) {
+        ang += (rnd() - 0.5) * 0.5;
+        x += Math.cos(ang) * 1.4; y += Math.sin(ang) * 1.4;
+        if (!this.game.inBounds(Math.round(x), Math.round(y))) break;
+        if (this.game.terrainAt(Math.round(x), Math.round(y)) === T.WATER) { ang += 1.4; continue; }
+        pts.push([x, y]);
+      }
+      if (pts.length > 8) out.push(pts);
+    }
+    return out;
   }
 
   resize() {
@@ -157,6 +179,63 @@ export class Renderer {
         blob(p.x, p.y, 26, 'rgba(198,180,132,.55)', 0.4);
       }
     }
+    // ---- ground variety: dunes, gravel, cracks and old cart tracks ----
+    const hash = (x, y) => {
+      let h = (x * 374761393 + y * 668265263) | 0;
+      h = (h ^ (h >> 13)) * 1274126177 | 0;
+      return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+    };
+    for (let gy2 = Math.floor(oy / 7) * 7; gy2 < oy + tiles; gy2 += 7) {
+      for (let gx2 = Math.floor(ox / 7) * 7; gx2 < ox + tiles; gx2 += 7) {
+        const h = hash(gx2 + 11, gy2 + 29);
+        const px = gx2 + hash(gx2, gy2 + 5) * 6, py = gy2 + hash(gx2 + 3, gy2) * 6;
+        if (!game.inBounds(Math.round(px), Math.round(py))) continue;
+        if (game.terrainAt(Math.round(px), Math.round(py)) === T.WATER) continue;
+        const q = isoToScreen(px, py);
+        blob(q.x, q.y, 92 + h * 52, h > 0.5 ? 'rgba(248,228,182,.55)' : 'rgba(92,70,36,.55)', 0.15 + h * 0.10);
+      }
+    }
+    for (let y = oy; y < oy + tiles; y++) {
+      for (let x = ox; x < ox + tiles; x++) {
+        if (!game.inBounds(x, y)) continue;
+        const i2 = game.idx(x, y);
+        if (game.terrain[i2] === T.WATER) continue;
+        const h = hash(x, y);
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        if (h < 0.16) {
+          for (let k = 0; k < 4; k++) {
+            const hx = hash(x * 3 + k, y * 7 - k), hy = hash(x * 5 - k, y * 3 + k);
+            g.fillStyle = k % 2 ? 'rgba(116,98,66,.42)' : 'rgba(242,230,200,.44)';
+            g.beginPath();
+            g.arc(p.x + (hx - 0.5) * HW * 1.4, p.y + (hy - 0.5) * HH * 1.4, 1.1 + hx * 1.5, 0, 6.3);
+            g.fill();
+          }
+        }
+        if (h > 0.93) {
+          g.strokeStyle = 'rgba(88,70,42,.34)'; g.lineWidth = 1.1;
+          g.beginPath();
+          let cx2 = p.x - 8, cy2 = p.y + (hash(x, y + 1) - 0.5) * 10;
+          g.moveTo(cx2, cy2);
+          for (let k = 0; k < 3; k++) {
+            cx2 += 6; cy2 += (hash(x + k, y + 2) - 0.5) * 7;
+            g.lineTo(cx2, cy2);
+          }
+          g.stroke();
+        }
+      }
+    }
+    for (const tr of this.tracks) {
+      for (let k = 1; k < tr.length; k++) {
+        const a = isoToScreen(tr[k - 1][0], tr[k - 1][1]);
+        const b = isoToScreen(tr[k][0], tr[k][1]);
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len * 5, ny = dx / len * 5;
+        g.strokeStyle = 'rgba(82,62,34,.22)'; g.lineWidth = 2.6;
+        g.beginPath(); g.moveTo(a.x + nx, a.y + ny); g.lineTo(b.x + nx, b.y + ny); g.stroke();
+        g.beginPath(); g.moveTo(a.x - nx, a.y - ny); g.lineTo(b.x - nx, b.y - ny); g.stroke();
+      }
+    }
+
     // dry scrub detail
     for (let y = oy; y < oy + tiles; y++) {
       for (let x = ox; x < ox + tiles; x++) {
