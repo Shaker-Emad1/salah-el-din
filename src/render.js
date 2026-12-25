@@ -280,43 +280,94 @@ export class Renderer {
     this.drawWater(ctx);
   }
 
-  // the whole river in one path, drawn in world space after the chunks: a single
-  // sheet of water with a blurred edge, so the bank is a soft wet line and no
-  // chunk boundary can cut it
+  // the river is composited through a blurred alpha mask: the tile staircase is
+  // blurred away as a shape, so the shoreline is a smooth curve everywhere with no
+  // polygon tracing to get wrong
   drawWater(ctx) {
     const game = this.game;
     if (!game.waterCount) return;
-    const z = this.cam.zoom;
-    const vw = this.w / z, vh = this.h / z;
-    const wx = this.cam.x - vw / 2, wy = this.cam.y - vh / 2;
-    const path = new Path2D();
-    let any = false;
+    const z = this.cam.zoom * this.dpr;
+    const cw = this.canvas.width, ch = this.canvas.height;
+    const ox = cw / 2 - this.cam.x * z, oy = ch / 2 - this.cam.y * z;
+    const hw = HW * z * 1.12, hh = HH * z * 1.12;
+    const tiles = [];
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let y = 0; y < game.h; y++) {
       for (let x = 0; x < game.w; x++) {
         if (game.terrain[y * game.w + x] !== T.WATER) continue;
         const p = isoToScreen(x + 0.5, y + 0.5);
-        if (p.x + HW < wx - 40 || p.x - HW > wx + vw + 40) continue;
-        if (p.y + HH < wy - 40 || p.y - HH > wy + vh + 40) continue;
-        any = true;
-        path.moveTo(p.x, p.y - HH);
-        path.lineTo(p.x + HW, p.y);
-        path.lineTo(p.x, p.y + HH);
-        path.lineTo(p.x - HW, p.y);
-        path.closePath();
+        const sx = p.x * z + ox, sy = p.y * z + oy;
+        if (sx < -100 || sx > cw + 100 || sy < -100 || sy > ch + 100) continue;
+        tiles.push(sx, sy);
+        if (sx - hw < x0) x0 = sx - hw;
+        if (sx + hw > x1) x1 = sx + hw;
+        if (sy - hh < y0) y0 = sy - hh;
+        if (sy + hh > y1) y1 = sy + hh;
       }
     }
-    if (!any) return;
-    ctx.save();
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    if ('filter' in ctx) ctx.filter = 'blur(2.4px)';
-    ctx.strokeStyle = 'rgba(196,176,132,.95)'; ctx.lineWidth = 12; ctx.stroke(path);
-    ctx.strokeStyle = 'rgba(150,205,198,.85)'; ctx.lineWidth = 6; ctx.stroke(path);
-    if (Assets.pat && Assets.pat.water) {
-      ctx.fillStyle = Assets.pat.water; ctx.fill(path);
-      ctx.globalAlpha = 0.58; ctx.fillStyle = '#2f6b74'; ctx.fill(path); ctx.globalAlpha = 1;
-    } else {
-      ctx.fillStyle = '#33676f'; ctx.fill(path);
+    if (!tiles.length) return;
+    const pad = 34;
+    x0 = Math.max(0, Math.floor(x0 - pad)); y0 = Math.max(0, Math.floor(y0 - pad));
+    x1 = Math.min(cw, Math.ceil(x1 + pad)); y1 = Math.min(ch, Math.ceil(y1 + pad));
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 8 || h < 8) return;
+
+    const layer = (key) => {
+      let c = this[key];
+      if (!c) c = this[key] = document.createElement('canvas');
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g2 = c.getContext('2d');
+      g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.globalCompositeOperation = 'source-over';
+      g2.globalAlpha = 1;
+      g2.clearRect(0, 0, w, h);
+      return g2;
+    };
+
+    // 1. the region as a hard mask
+    const mg = layer('_wm');
+    mg.fillStyle = '#fff';
+    for (let i = 0; i < tiles.length; i += 2) {
+      const sx = tiles[i] - x0, sy = tiles[i + 1] - y0;
+      mg.beginPath();
+      mg.moveTo(sx, sy - hh); mg.lineTo(sx + hw, sy); mg.lineTo(sx, sy + hh); mg.lineTo(sx - hw, sy);
+      mg.closePath(); mg.fill();
     }
+    const mask = this._wm;
+
+    // 2. two blurs of it: a tight one for the water edge, a wide one for the wet sand
+    const bg = layer('_wb'); bg.filter = 'blur(6px)'; bg.drawImage(mask, 0, 0);
+    const sg = layer('_ws'); sg.filter = 'blur(14px)'; sg.drawImage(mask, 0, 0);
+
+    // 3. sand halo
+    const sand = layer('_wsa');
+    sand.fillStyle = 'rgba(203,179,135,.95)'; sand.fillRect(0, 0, w, h);
+    sand.globalCompositeOperation = 'destination-in';
+    sand.drawImage(this._ws, 0, 0);
+    sand.globalCompositeOperation = 'source-over';
+
+    // 4. water: texture + teal, cut to the tight blurred mask
+    const wg = layer('_ww');
+    const tex = Assets.tileCanvas && Assets.tileCanvas.water;
+    if (tex) {
+      const step = Math.max(40, tex.width * z * 0.9);
+      let sx0 = (((ox - x0) % step) + step) % step - step;
+      const sy0 = (((oy - y0) % step) + step) % step - step;
+      for (let yy = sy0; yy < h; yy += step) {
+        for (let xx = sx0; xx < w; xx += step) wg.drawImage(tex, xx, yy, step, step);
+      }
+      wg.globalAlpha = 0.5; wg.fillStyle = '#2f6b74'; wg.fillRect(0, 0, w, h); wg.globalAlpha = 1;
+    } else {
+      wg.fillStyle = '#33676f'; wg.fillRect(0, 0, w, h);
+    }
+    wg.globalCompositeOperation = 'destination-in';
+    wg.drawImage(this._wb, 0, 0);
+    wg.globalCompositeOperation = 'source-over';
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this._wsa, x0, y0);
+    ctx.drawImage(this._ww, x0, y0);
     ctx.restore();
   }
 
