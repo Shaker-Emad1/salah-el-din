@@ -238,6 +238,16 @@ export class Game {
       [W - 13, Math.round(H * 0.45)]
     ];
     for (const [bx, by] of this.bases) clearBase(bx + 2, by + 2, 7);
+    // the castle has to stand on dry land with room to walk round it: no river
+    // or sea inside or right against its footprint
+    {
+      const [pbx, pby] = this.bases[0];
+      for (let y = pby - 4; y <= pby + 11; y++) for (let x = pbx - 4; x <= pbx + 11; x++) {
+        if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+        const i = y * W + x;
+        if (this.terrain[i] === T.WATER) this.terrain[i] = T.SAND;
+      }
+    }
 
     // flood fill the water: any pond smaller than a real channel becomes sand,
     // so no single teal tile ever floats alone in the desert

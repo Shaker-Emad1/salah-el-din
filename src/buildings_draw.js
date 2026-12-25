@@ -335,10 +335,87 @@ export function drawBuilding(ctx, b, time, opt = {}) {
       const kx = mid + 1.5, ky = mid + 1.5;
       piece('10-keep', kx, ky, 3, false, 1.06);
 
+      // stone corner towers, so the two wall runs meet in a real piece of stone
+      const cornerTower = (tx, ty) => {
+        const c = 0.55, th = 58;             // half width and height of the bastion
+        const x0 = tx - c, x1 = tx + c, y0 = ty - c, y1 = ty + c;
+        prism(ctx, [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], th, null, null, 0,
+          { stone: true, seed: 101 + tx * 3 + ty, rowH: 4, blockW: 9, hi: '#bda27a', mid: '#9e855c', lo: '#7c6746', top: '#a98f68' });
+        // a merlon at each end of both visible faces
+        const m = 0.32;
+        for (const f of [0, 1]) {
+          const bx = x0 + f * (2 * c - m);
+          prism(ctx, [P(bx, y1 - m), P(bx + m, y1 - m), P(bx + m, y1), P(bx, y1)], 8, null, null, -th,
+            { stone: true, seed: 131 + f + tx, rowH: 4, blockW: 8, hi: '#bda27a', mid: '#9e855c', lo: '#7c6746', top: '#a98f68' });
+          const by = y0 + f * (2 * c - m);
+          prism(ctx, [P(x1 - m, by), P(x1, by), P(x1, by + m), P(x1 - m, by + m)], 8, null, null, -th,
+            { stone: true, seed: 151 + f + ty, rowH: 4, blockW: 8, hi: '#bda27a', mid: '#9e855c', lo: '#7c6746', top: '#a98f68' });
+        }
+      };
+      // cornerTower(0, 0); cornerTower(S, 0);
+
+      // life in the courtyard: crates, a cart, a fire, sacks and two porters
+      {
+        const prop = (lx, ly) => P(lx, ly);
+        const crate = (lx, ly, w) => {
+          const q = prop(lx, ly);
+          prism(ctx, [[q[0] - w, q[1]], [q[0], q[1] + w * 0.5], [q[0] + w, q[1]], [q[0], q[1] - w * 0.5]], w * 0.9,
+            '#c9a978', '#a8875a');
+          ctx.strokeStyle = 'rgba(86,62,36,.55)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(q[0] - w, q[1]); ctx.lineTo(q[0] + w, q[1]); ctx.stroke();
+        };
+        // a stack of crates by the gate
+        crate(mid + 1.4, S - 1.7, 7); crate(mid + 1.9, S - 2.2, 6); crate(mid + 1.0, S - 2.3, 5);
+        // sacks and jars along the near-left wall
+        for (let i = 0; i < 4; i++) {
+          const q = prop(mid - 1.6 + i * 0.55, S - 1.5);
+          ctx.fillStyle = i % 2 ? '#b79a6c' : '#a88a5c';
+          ctx.beginPath(); ctx.ellipse(q[0], q[1] - 4, 5, 6, 0, 0, 6.3); ctx.fill();
+          ctx.strokeStyle = 'rgba(70,50,28,.4)'; ctx.lineWidth = 1; ctx.stroke();
+        }
+        // a hand cart
+        {
+          const q = prop(mid + 2.6, S - 3.2);
+          ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(q[0] - 12, q[1] - 3); ctx.lineTo(q[0] + 12, q[1] - 9); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(q[0] - 12, q[1] - 3); ctx.lineTo(q[0] + 12, q[1] - 9);
+          ctx.stroke();
+          ctx.fillStyle = '#8a663c';
+          ctx.beginPath(); ctx.ellipse(q[0] - 7, q[1] + 1, 4.5, 4.5, 0, 0, 6.3); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(q[0] + 7, q[1] - 4, 4.5, 4.5, 0, 0, 6.3); ctx.fill();
+          ctx.fillStyle = '#c2a172';
+          ctx.fillRect(q[0] - 11, q[1] - 10, 22, 6);
+        }
+        // a fire in the middle of the yard with its smoke
+        {
+          const q = prop(mid - 0.2, S - 2.6);
+          ctx.fillStyle = 'rgba(40,26,14,.35)';
+          ctx.beginPath(); ctx.ellipse(q[0], q[1], 12, 5, 0, 0, 6.3); ctx.fill();
+          for (let i = 0; i < 5; i++) {
+            const a = i * 1.26;
+            ctx.fillStyle = '#6b4a2a';
+            ctx.beginPath();
+            ctx.ellipse(q[0] + Math.cos(a) * 7, q[1] + Math.sin(a) * 3, 5, 2.4, a, 0, 6.3);
+            ctx.fill();
+          }
+          drawFlames(ctx, q[0], q[1] - 2, time, { scale: 0.55, spread: 7, tongues: 3 });
+        }
+        // two porters standing in the yard
+        for (const [lx, ly, nm] of [[mid + 2.0, S - 1.3, '08-porter'], [mid - 2.0, S - 2.0, '08-porter']]) {
+          const q = prop(lx, ly);
+          const a = Art.sprites && Art.sprites[nm];
+          if (a) {
+            const w = TILE_W * 0.86, sc = w / a.w;
+            ctx.drawImage(a.img, q[0] - w / 2, q[1] - a.h * sc, w, a.h * sc);
+          }
+        }
+      }
+
       // near walls: the SW run, then the SE run with its gatehouse over the middle
       for (let i = 0; i + 2 <= S; i += 2) piece('w1-wall-intact', i + 2, S, 2, false);
       for (let j = 0; j + 2 <= S; j += 2) piece('w1-wall-intact', S, j + 2, 2, true);
       piece('01-castle-gate', S, mid + 2, 4, true, 0.88);
+      // cornerTower(0, S); cornerTower(S, S);
 
       // braziers flanking the gate
       for (const [bx, by] of [[S - 2.2, mid - 0.4], [S - 2.2, mid + 2.6]]) {
