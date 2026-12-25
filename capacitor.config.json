@@ -1,0 +1,12 @@
+{
+  "appId": "com.shaker.salahaldin",
+  "appName": "صلاح الدين",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#171310"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

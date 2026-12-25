@@ -1,4 +1,9 @@
 node_modules/
 shot.js
-package-lock.json
 *.log
+www/
+android/app/src/main/assets/public/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
