@@ -99,6 +99,7 @@ export const Assets = {
   },
   // build a repeating pattern sized so one tile looks natural
   makePatterns(ctx) {
+    this.tileCanvas = {};
     const sizes = { grass: 340, dirt: 300, stone: 220, roof: 180, water: 260 };
     for (const k in this.tex) {
       const img = this.tex[k];
@@ -108,6 +109,7 @@ export const Assets = {
       c.width = c.height = s;
       const cc = c.getContext('2d');
       cc.drawImage(img, 0, 0, s, s);
+      this.tileCanvas[k] = c;
       this.pat[k] = ctx.createPattern(c, 'repeat');
     }
   }
