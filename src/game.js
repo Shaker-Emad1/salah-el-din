@@ -216,9 +216,9 @@ export class Game {
         }
       }
     };
-    put(T.TREE, 260, 26, 3.4, 60);
-    put(T.ROCK, 90, 12, 2.6, 50);
-    put(T.BUSH, 70, 14, 2.4, 40);
+    put(T.TREE, 360, 36, 3.6, 60);
+    put(T.ROCK, 160, 22, 2.8, 50);
+    put(T.BUSH, 130, 22, 2.6, 40);
 
     // decorative dirt around bases
     for (const [bx, by] of [[9, 45], [45, 9]]) {
