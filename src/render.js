@@ -555,7 +555,7 @@ export class Renderer {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.94;
+    ctx.globalAlpha = 0.97;
     ctx.drawImage(this._bioOv, 0, 0, ow, oh, 0, 0, ow * OSD, oh * OSD);
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -638,34 +638,56 @@ export class Renderer {
         const b = Math.min(2, Math.floor(Math.max(0, Math.min(1, band / 3.6)) * 3));
 
         if (b === 0) {
-          // open light sand: long wind ripples, a lit crest with a shadow under it
-          for (let i = 0; i < 2; i++) {
-            const oy = (i * 0.5 + r2 * 0.4) * cell * 0.85;
-            const L = cell * (0.34 + r3 * 0.3);
-            const bx = sx - cell * 0.42, by = sy - cell * 0.32 + oy;
-            const amp = cell * (0.035 + r4 * 0.03);
-            for (const [col, wd, off] of [['rgba(255,252,238,.20)', 1.8, 0], ['rgba(140,112,74,.16)', 1.7, 2.0]]) {
-              ctx.strokeStyle = col; ctx.lineWidth = wd;
-              ctx.beginPath();
-              for (let k = 0; k <= 5; k++) {
-                const t = k / 5;
-                const px = bx + L * t, py = by + Math.sin(t * 5.4 + r3 * 6.28 + i) * amp + off;
-                if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          // wind ripples come in patches, at their own angle and length: whole stretches
+          // of open sand carry none, which is what keeps it from reading as cloth
+          const patch = hash(Math.floor(sx / 190), Math.floor(sy / 190), 31);
+          if (patch > 0.34) {
+            const nR = 1 + Math.floor(r4 * 2);
+            for (let i = 0; i < nR; i++) {
+              const ang = (hash(cx + i * 3, cy + i, 32) - 0.5) * 1.5 + (r3 - 0.5) * 0.8;
+              const L = cell * (0.22 + hash(cx, cy + i * 5, 33) * 0.72);
+              const bx = sx + (hash(cx + i, cy, 34) - 0.5) * cell * 0.7;
+              const by = sy + (hash(cx, cy + i, 35) - 0.5) * cell * 0.7;
+              const amp = cell * (0.02 + hash(i, cx, cy) * 0.05);
+              const ca = Math.cos(ang), sa = Math.sin(ang);
+              for (const [col, wd, off] of [['rgba(255,252,238,.19)', 1.8, 0], ['rgba(140,112,74,.15)', 1.7, 2.0]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = wd;
+                ctx.beginPath();
+                for (let k = 0; k <= 5; k++) {
+                  const t = k / 5;
+                  const u = L * t, w2 = Math.sin(t * 5.4 + r3 * 6.28 + i) * amp + off;
+                  const px = bx + ca * u - sa * w2, py = by + sa * u + ca * w2;
+                  if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
               }
-              ctx.stroke();
             }
           }
-        } else if (b === 1) {
-          // darker sand: grit, small stones
-          const n = 3 + Math.floor(r2 * 4);
-          for (let i = 0; i < n; i++) {
-            const a1 = hash(cx * 3 + i, cy, 6), a2 = hash(cx, cy * 5 + i, 7);
-            const px = sx + (a1 - 0.5) * cell * 0.9, py = sy + (a2 - 0.5) * cell * 0.9;
-            const r = 1.1 + hash(i, cx + cy, 8) * 1.7;
-            ctx.fillStyle = 'rgba(96,78,50,.30)';
+        }
+        if (b === 0 || b === 1) {
+          // grit on both sands at the same density: the regions differ in value only.
+          // stones gather in clusters with open ground between them, in mixed sizes
+          const cl = hash(Math.floor(sx / 120) + 2, Math.floor(sy / 120), 41);
+          if (cl > 0.28) {
+            const nS = 2 + Math.floor(r2 * 4);
+            const cxr = sx + (r3 - 0.5) * cell * 0.5, cyr = sy + (r4 - 0.5) * cell * 0.5;
+            for (let i = 0; i < nS; i++) {
+              const a1 = hash(cx * 3 + i, cy, 6), a2 = hash(cx, cy * 5 + i, 7);
+              const r = 1.0 + Math.pow(hash(i, cx + cy, 8), 2.2) * 7.5;
+              const px = cxr + (a1 - 0.5) * cell * 0.42, py = cyr + (a2 - 0.5) * cell * 0.42;
+              ctx.fillStyle = 'rgba(112,90,58,.32)';
+              ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
+              ctx.fillStyle = 'rgba(232,214,178,.22)';
+              ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.62, 0, 6.3); ctx.fill();
+            }
+          }
+          if (hash(cx, cy, 42) > 0.86) {
+            const px = sx + (hash(cx, cy, 43) - 0.5) * cell, py = sy + (hash(cx, cy, 44) - 0.5) * cell;
+            const r = 2 + hash(cx, cy, 45) * 5;
+            ctx.fillStyle = 'rgba(112,90,58,.30)';
             ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
-            ctx.fillStyle = 'rgba(255,248,226,.14)';
-            ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.4, r * 0.6, 0, 6.3); ctx.fill();
+            ctx.fillStyle = 'rgba(232,214,178,.20)';
+            ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.6, 0, 6.3); ctx.fill();
           }
         } else if (b === 2) {
           // stone pieces: cut shapes with an edge, a lit top and a shadow under them,
@@ -674,7 +696,7 @@ export class Renderer {
           for (let i = 0; i < nP; i++) {
             const hx = hash(cx * 5 + i, cy * 3, 21), hy = hash(cx + i * 9, cy * 7, 22);
             const bx2 = sx + (hx - 0.5) * cell * 0.85, by2 = sy + (hy - 0.5) * cell * 0.85;
-            const rr = 5 + hash(i, cx + cy, 23) * 9;
+            const rr = 4 + Math.pow(hash(i, cx + cy, 23), 1.6) * 13;
             const verts = 6;
             ctx.beginPath();
             for (let k = 0; k <= verts; k++) {
@@ -684,7 +706,7 @@ export class Renderer {
               if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
             }
             ctx.closePath();
-            ctx.fillStyle = 'rgba(126,118,104,.92)'; ctx.fill();
+            ctx.fillStyle = 'rgba(142,127,104,.92)'; ctx.fill();
             ctx.strokeStyle = 'rgba(48,40,28,.55)'; ctx.lineWidth = 1.3; ctx.stroke();
             // lit top edge and a line of shade under the piece
             ctx.beginPath();
