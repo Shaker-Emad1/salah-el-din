@@ -178,10 +178,12 @@ export function drawUnitIdleArt(ctx, u, time) {
 
 // ---------------- generic 8-direction unit sheets ----------------
 export const Sheets = {
-  spearmanWalk: null, spearmanAttack: null,
+  spearmanWalk: null, spearmanAttack: null, archerWalk: null, archerAttack: null,
   async load() {
     try { this.spearmanWalk = await loadImage('assets/sprites/spearman-walk.png'); } catch (e) { }
     try { this.spearmanAttack = await loadImage('assets/sprites/spearman-attack.png'); } catch (e) { }
+    try { this.archerWalk = await loadImage('assets/sprites/archer-walk.png'); } catch (e) { }
+    try { this.archerAttack = await loadImage('assets/sprites/archer-attack.png'); } catch (e) { }
   }
 };
 
@@ -199,6 +201,23 @@ function drawSheetCell(ctx, img, row, col, cols, u, targetH) {
   const dw = cell * sc, dh = cell * sc;
   ctx.drawImage(img, col * cell, row * cell, cell, cell,
     u.sx - (cell / 2) * sc, u.sy - (cell - 6) * sc, dw, dh);
+}
+
+// walk 6 + attack 4 for the archer, same player as the spearman
+export function drawArcher(ctx, u, time) {
+  const moving = u.state === 'move' || u.state === 'wander' || u.state === 'attack' || u.state === 'job' || u.state === 'build';
+  const row = screenRow(u);
+  if (u.atkAnim > 0 && Sheets.archerAttack) {
+    const col = Math.min(3, Math.floor(u.atkAnim * 4));
+    drawSheetCell(ctx, Sheets.archerAttack, row, col, 4, u, 56);
+    return true;
+  }
+  if (Sheets.archerWalk) {
+    const col = moving ? Math.floor(u.anim * 0.55) % 6 : 0;
+    drawSheetCell(ctx, Sheets.archerWalk, row, col, 6, u, 56);
+    return true;
+  }
+  return false;
 }
 
 // walk + one-shot attack for the spearman

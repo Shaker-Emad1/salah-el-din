@@ -684,6 +684,11 @@ export class Game {
       if (u.dead) continue;
       u.hitFlash = Math.max(0, u.hitFlash - dt * 3);
       if (u.atkAnim > 0 && u.atkAnim < 1) u.atkAnim = Math.min(1, u.atkAnim + dt * 3.4);
+      // the arrow leaves on the release frame, halfway through the four-frame draw
+      if (u.pending && u.atkAnim >= u.pending.at) {
+        const pg = u.pending; u.pending = null;
+        if (pg.target && pg.target.hp > 0) this.spawnProjectile(u.x, u.y, pg.target, pg.dmg, 'arrow', pg.side);
+      }
       u.cd -= dt;
       const def = UNITS[u.type];
       u.anim += dt * (u.state === 'move' ? 7.5 : 2.2);
@@ -887,7 +892,7 @@ export class Game {
       u.cd = def.rate;
       u.anim += 1.6;
       u.atkAnim = 0.001;
-      if (def.ranged) this.spawnProjectile(u.x, u.y, t, def.dmg, 'arrow', u.side);
+      if (def.ranged) u.pending = { target: t, dmg: def.dmg, side: u.side, at: 0.5 };
       else this.damage(t, def.dmg, u.side);
     }
   }
