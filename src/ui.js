@@ -256,6 +256,11 @@ export class UI {
       this.drawIcon(cv, type);
     }
     this.refreshCosts();
+    // if the row overflows, fade its edges so the cut is deliberate, not a bug
+    requestAnimationFrame(() => {
+      const it = this.el.items;
+      if (it) it.classList.toggle('scroll', it.scrollWidth > it.clientWidth + 4);
+    });
   }
 
   drawIcon(cv, type) {

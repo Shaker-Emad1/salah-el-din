@@ -444,3 +444,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 /* seven pills have to fit the same width: a touch tighter */
 #topbar .res{padding:3px 9px;font-size:13px;gap:5px}
 #topbar .res .ico{width:16px;height:16px}
+
+/* seven economy cards have to fit the tray without a clipped card: a tighter
+   card, and a soft fade at the edges only when the row really overflows */
+#buildtray .items .bcard{flex:0 0 auto;width:74px;height:76px;max-width:74px;padding:3px 2px 2px}
+#buildtray .items .bcard canvas{width:56px;height:36px}
+#buildtray .items .bcard .nm{font-size:10px;line-height:1.1}
+#buildtray .items .bcard .cost{font-size:9px;gap:3px}
+#buildtray .items .bcard .hk{font-size:9px}
+#buildtray .items.scroll{
+  -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0) 0,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(90deg,rgba(0,0,0,0) 0,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
+}
