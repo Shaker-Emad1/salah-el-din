@@ -1,0 +1,4 @@
+node_modules/
+shot.js
+package-lock.json
+*.log

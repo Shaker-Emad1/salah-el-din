@@ -1,0 +1,450 @@
+// ---------------------------------------------------------------
+// صلاح الدين - renderer: camera, cached terrain chunks, depth
+// sorted entities, effects, minimap.
+// ---------------------------------------------------------------
+import { TILE_W, TILE_H, HW, HH, isoToScreen, screenToIso, Assets, clamp, fbm } from './util.js';
+import { T, BUILDINGS, UNITS } from './game.js';
+import { drawTree, drawRock, drawBush, drawUnit, drawDecor } from './sprites.js';
+import { drawBuilding, footprint, selectionRing } from './buildings_draw.js';
+
+const CH = 12; // tiles per terrain chunk
+
+export class Renderer {
+  constructor(canvas, game) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.game = game;
+    this.cam = { x: 0, y: 0, zoom: 1 };
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.chunks = new Map();
+    this.lastTV = -1;
+    this.w = 0; this.h = 0;
+    this.resize();
+    this.centerOn(9, 45);
+  }
+
+  resize() {
+    const c = this.canvas;
+    const w = window.innerWidth, h = window.innerHeight;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.floor(w * this.dpr);
+    c.height = Math.floor(h * this.dpr);
+    c.style.width = w + 'px';
+    c.style.height = h + 'px';
+    this.w = w; this.h = h;
+    this.baseZoom = clamp(Math.min(w / 1150, h / 640), 0.52, 1.2);
+    if (!this.userZoomed) this.cam.zoom = this.baseZoom;
+  }
+
+  centerOn(gx, gy) {
+    const p = isoToScreen(gx, gy);
+    this.cam.x = p.x; this.cam.y = p.y;
+  }
+
+  clampCam() {
+    const p0 = isoToScreen(0, this.game.h), p1 = isoToScreen(this.game.w, 0);
+    const pad = 220;
+    this.cam.x = clamp(this.cam.x, p0.x - pad, p1.x + pad);
+    this.cam.y = clamp(this.cam.y, p0.y - pad, p1.y + pad);
+  }
+
+  worldToScreen(gx, gy) {
+    const p = isoToScreen(gx, gy);
+    const z = this.cam.zoom;
+    return { x: (p.x - this.cam.x) * z + this.w / 2, y: (p.y - this.cam.y) * z + this.h / 2 };
+  }
+  screenToWorld(px, py) {
+    const z = this.cam.zoom;
+    const wx = (px - this.w / 2) / z + this.cam.x;
+    const wy = (py - this.h / 2) / z + this.cam.y;
+    return screenToIso(wx, wy);
+  }
+
+  // ---------------- terrain ----------------
+  chunkCanvas(cx, cy, tv) {
+    const key = cx + ',' + cy;
+    const cached = this.chunks.get(key);
+    if (cached && cached.tv === tv) return cached;
+    const tiles = CH;
+    const ox = cx * tiles, oy = cy * tiles;
+    const wpx = (tiles + tiles) * HW + TILE_W;
+    const hpx = (tiles + tiles) * HH + TILE_H;
+    const c = cached ? cached.canvas : document.createElement('canvas');
+    c.width = wpx; c.height = hpx;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, wpx, hpx);
+    // world origin of this chunk (screen coords at zoom 1)
+    const origin = isoToScreen(ox, oy);
+    const offX = -origin.x + tiles * HW;
+    const offY = -origin.y;
+    g.setTransform(1, 0, 0, 1, offX, offY);
+    const game = this.game;
+    for (let y = oy; y < oy + tiles; y++) {
+      for (let x = ox; x < ox + tiles; x++) {
+        if (!game.inBounds(x, y)) continue;
+        const i = game.idx(x, y);
+        const t = game.terrain[i];
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        const v = game.variant[i];
+        // base
+        let pat = Assets.pat.grass;
+        if (t === T.SAND) pat = Assets.pat.dirt;
+        else if (t === T.WATER) pat = Assets.pat.water;
+        else if (t === T.ROCK) pat = Assets.pat.stone;
+        const diamondPath = () => {
+          g.beginPath();
+          g.moveTo(p.x, p.y - HH);
+          g.lineTo(p.x + HW, p.y);
+          g.lineTo(p.x, p.y + HH);
+          g.lineTo(p.x - HW, p.y);
+          g.closePath();
+        };
+        g.save();
+        diamondPath();
+        if (pat) { g.fillStyle = pat; g.fill(); }
+        else { g.fillStyle = t === T.WATER ? '#3f6b6b' : '#5e7a44'; g.fill(); }
+        // per tile tint so the pattern doesn't look tiled
+        const tint = (v - 0.5) * 0.055;
+        g.globalAlpha = Math.abs(tint) + 0.015;
+        g.fillStyle = tint > 0 ? '#e8dcc0' : '#1b2412';
+        g.fill();
+        g.globalAlpha = 1;
+        if (t === T.WATER) {
+          g.globalAlpha = 0.35;
+          g.fillStyle = '#2c5c62';
+          g.fill();
+          g.globalAlpha = 1;
+          // ripple
+          g.globalAlpha = 0.25;
+          g.strokeStyle = '#a8d8d0'; g.lineWidth = 1;
+          g.beginPath();
+          const ry = Math.sin((x * 2.1 + y * 3.3)) * 2;
+          g.moveTo(p.x - 10, p.y + ry); g.lineTo(p.x + 2, p.y + ry + 2);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+
+        g.restore();
+        // soft edge where grass meets sand/water
+        if (t !== T.WATER) {
+          const nW = game.terrainAt(x - 1, y), nN = game.terrainAt(x, y - 1);
+          if (nW === T.WATER || nN === T.WATER) {
+            g.save(); g.globalAlpha = 0.30; g.strokeStyle = '#d9c9a0'; g.lineWidth = 2;
+            diamondPath(); g.stroke(); g.restore();
+          }
+        }
+        // grass detail strokes
+        if (t === T.GRASS && v > 0.72) {
+          g.strokeStyle = 'rgba(90,115,60,.45)'; g.lineWidth = 1;
+          for (let k = 0; k < 3; k++) {
+            const gx2 = p.x + (Math.sin(x * 7 + k * 3) * 16);
+            const gy2 = p.y + (Math.cos(y * 5 + k * 2) * 7);
+            g.beginPath(); g.moveTo(gx2, gy2); g.lineTo(gx2 + 1, gy2 - 3); g.stroke();
+          }
+        }
+        if (t === T.ROCK && game.amount[i] <= 0) { /* depleted */ }
+      }
+    }
+    // organic ground patches: soft blobs instead of hard tile diamonds
+    const blob = (px, py, r, col, alpha) => {
+      const gr = g.createRadialGradient(px, py, r * 0.15, px, py, r);
+      gr.addColorStop(0, col);
+      gr.addColorStop(0.62, col);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = alpha; g.fillStyle = gr;
+      g.beginPath(); g.arc(px, py, r, 0, 6.3); g.fill();
+      g.globalAlpha = 1;
+    };
+    for (let y = oy; y < oy + tiles; y++) {
+      for (let x = ox; x < ox + tiles; x++) {
+        if (!game.inBounds(x, y)) continue;
+        const i = game.idx(x, y);
+        const t = game.terrain[i];
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        const v = game.variant[i];
+        if (t === T.DIRT) blob(p.x, p.y, 24 + v * 16, 'rgba(150,118,70,.55)', 0.5);
+        else if (t === T.SAND) blob(p.x, p.y, 26 + v * 14, 'rgba(206,186,140,.5)', 0.42);
+        else if (t === T.GRASS && v > 0.55) blob(p.x, p.y, 18 + v * 10, 'rgba(108,132,70,.35)', 0.28);
+      }
+    }
+    // shoreline: wet sand ring where land meets water
+    for (let y = oy; y < oy + tiles; y++) {
+      for (let x = ox; x < ox + tiles; x++) {
+        if (!game.inBounds(x, y)) continue;
+        const t = game.terrain[game.idx(x, y)];
+        if (t === T.WATER) continue;
+        let nearWater = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (game.terrainAt(x + dx, y + dy) === T.WATER) { nearWater = true; break; }
+        }
+        if (!nearWater) continue;
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        blob(p.x, p.y, 26, 'rgba(198,180,132,.55)', 0.4);
+      }
+    }
+    const entry = { canvas: c, tv, ox, oy, wpx, hpx };
+    // macro colour variation so the repeating texture disappears
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'overlay';
+    for (let i = 0; i < 7; i++) {
+      const nx = fbm((ox + i * 7) * 0.12, (oy + i * 11) * 0.12, 5, 3);
+      const ny = fbm((ox + i * 13) * 0.12, (oy + i * 5) * 0.12, 9, 3);
+      const px = nx * wpx, py = ny * hpx, r = 130 + nx * 190;
+      const grd = g.createRadialGradient(px, py, 0, px, py, r);
+      const warm = nx > 0.5;
+      grd.addColorStop(0, warm ? 'rgba(226,198,140,.30)' : 'rgba(46,66,34,.32)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd;
+      g.beginPath(); g.arc(px, py, r, 0, 6.3); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    this.chunks.set(key, entry);
+    return entry;
+  }
+
+  drawTerrain(ctx) {
+    const game = this.game;
+    const tv = game.terrainVersion || 0;
+    if (tv !== this.lastTV) { this.chunks.clear(); this.lastTV = tv; }
+    const z = this.cam.zoom;
+    const vw = this.w / z, vh = this.h / z;
+    const wx = this.cam.x - vw / 2, wy = this.cam.y - vh / 2;
+    const nCh = Math.ceil(game.w / CH);
+    for (let cy = 0; cy < nCh; cy++) {
+      for (let cx = 0; cx < nCh; cx++) {
+        const origin = isoToScreen(cx * CH, cy * CH);
+        const entry = this.chunkCanvas(cx, cy, tv);
+        const dx = origin.x - CH * HW;
+        const dy = origin.y - 0;
+        if (dx + entry.wpx < wx - 60 || dx > wx + vw + 60) continue;
+        if (dy + entry.hpx < wy - 60 || dy > wy + vh + 60) continue;
+        ctx.drawImage(entry.canvas, dx, dy, entry.wpx, entry.hpx);
+      }
+    }
+  }
+
+  // ---------------- main draw ----------------
+  draw(time, ui) {
+    const ctx = this.ctx, game = this.game;
+    const z = this.cam.zoom * this.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#1a1710';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(z, 0, 0, z,
+      this.canvas.width / 2 - this.cam.x * z,
+      this.canvas.height / 2 - this.cam.y * z);
+
+    this.drawTerrain(ctx);
+
+    // world-space draw list
+    const list = [];
+    const vw = this.w / this.cam.zoom, vh = this.h / this.cam.zoom;
+    const vx0 = this.cam.x - vw / 2 - 120, vx1 = this.cam.x + vw / 2 + 120;
+    const vy0 = this.cam.y - vh / 2 - 160, vy1 = this.cam.y + vh / 2 + 160;
+    const vis = (p) => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1;
+
+    // nature on tiles
+    for (let y = 0; y < game.h; y++) {
+      for (let x = 0; x < game.w; x++) {
+        const i = game.idx(x, y);
+        const t = game.terrain[i];
+        if (t !== T.TREE && t !== T.ROCK && t !== T.BUSH) continue;
+        const p = isoToScreen(x + 0.5, y + 0.5);
+        if (!vis(p)) continue;
+        list.push({ d: x + y + 0.5, kind: 'nature', t, x: p.x, y: p.y, v: game.variant[i], i });
+      }
+    }
+    // buildings
+    for (const b of game.buildings) {
+      const p = isoToScreen(b.gx + b.size / 2, b.gy + b.size / 2);
+      if (!vis(p)) continue;
+      b.cx = p.x; b.cy = p.y;
+      list.push({ d: b.gx + b.gy + b.size * 1.05, kind: 'building', b, x: p.x, y: p.y });
+    }
+    // units
+    for (const u of game.units) {
+      const p = isoToScreen(u.x, u.y);
+      if (!vis(p)) continue;
+      u.sx = p.x; u.sy = p.y;
+      list.push({ d: u.x + u.y, kind: 'unit', u, x: p.x, y: p.y });
+    }
+    // decor
+    for (const d of game.decor) {
+      const p = isoToScreen(d.x, d.y);
+      if (!vis(p)) continue;
+      d.sx = p.x; d.sy = p.y;
+      list.push({ d: d.x + d.y + 0.2, kind: 'decor', d, x: p.x, y: p.y });
+    }
+    list.sort((a, b) => a.d - b.d);
+
+    // ground decals before entities
+    if (ui && ui.placing) {
+      const g = ui.placing;
+      const size = BUILDINGS[g.type].size;
+      const ok = game.footprintFree(g.type, g.gx, g.gy) && game.canAfford(0, BUILDINGS[g.type].cost);
+      const p = isoToScreen(g.gx + size / 2, g.gy + size / 2);
+      footprint(ctx, p.x, p.y, size, ok ? '#8fc46a' : '#e06a5a', 0.32);
+      if (g.type !== 'wall') {
+        drawBuilding(ctx, { type: g.type, size, gx: g.gx, gy: g.gy, cx: p.x, cy: p.y, done: true, hp: 1, maxHp: 1, side: 0 }, time, { icon: true });
+      }
+      ctx.save(); ctx.globalAlpha = 0.5;
+      drawBuilding(ctx, { type: g.type, size, gx: g.gx, gy: g.gy, cx: p.x, cy: p.y, done: true, hp: 1, maxHp: 1, side: 0 }, time, { icon: true });
+      ctx.restore();
+    }
+    // selection footprint for buildings
+    if (ui && ui.selected && ui.selected.building) {
+      const b = ui.selected.building;
+      const p = isoToScreen(b.gx + b.size / 2, b.gy + b.size / 2);
+      footprint(ctx, p.x, p.y, b.size, b.side === 0 ? '#e0b862' : '#e06a5a', 0.22);
+    }
+    // move-order marker
+    if (ui && ui.moveMarker && ui.moveMarker.t > 0) {
+      const m = ui.moveMarker;
+      const p = isoToScreen(m.gx + 0.5, m.gy + 0.5);
+      ctx.save();
+      ctx.globalAlpha = clamp(m.t, 0, 1) * 0.9;
+      ctx.strokeStyle = '#e0b862'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 14 * (1.4 - m.t * 0.4), 7 * (1.4 - m.t * 0.4), 0, 0, 6.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x, p.y + 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const it of list) {
+      if (it.kind === 'nature') {
+        const sway = time * 1.1 + it.v * 6;
+        if (it.t === T.TREE) drawTree(ctx, it.x, it.y, it.v, sway);
+        else if (it.t === T.ROCK) drawRock(ctx, it.x, it.y, it.v);
+        else drawBush(ctx, it.x, it.y, it.v);
+      } else if (it.kind === 'building') {
+        drawBuilding(ctx, it.b, time);
+      } else if (it.kind === 'unit') {
+        const u = it.u;
+        if (u.selected) selectionRing(ctx, it.x, it.y, 9, '#e0b862', time);
+        drawUnit(ctx, u, time);
+        if (u.hp < u.maxHp) {
+          const w = 16;
+          ctx.fillStyle = 'rgba(0,0,0,.55)';
+          ctx.fillRect(it.x - w / 2, it.y - 26, w, 3);
+          ctx.fillStyle = u.side === 0 ? '#8fc46a' : '#e06a5a';
+          ctx.fillRect(it.x - w / 2, it.y - 26, w * clamp(u.hp / u.maxHp, 0, 1), 3);
+        }
+      } else if (it.kind === 'decor') {
+        drawDecor(ctx, it.d, time);
+      }
+    }
+
+    // projectiles
+    for (const p of game.projectiles) {
+      const s = isoToScreen(p.x, p.y);
+      const sy = s.y - 12 - (p.z || 0) * 22;
+      ctx.save();
+      ctx.translate(s.x, sy);
+      const ang = Math.atan2((p.ty - p.sy) * HH, (p.tx - p.sx) * HW);
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#e8dfc0'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(6, 0); ctx.stroke();
+      ctx.fillStyle = '#cfcfcf';
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(3, -2); ctx.lineTo(3, 2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // particles
+    for (const p of game.particles) {
+      const s = isoToScreen(p.x, p.y);
+      const a = clamp(p.life / p.max, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a * (p.type === 'dust' ? 0.55 : 0.8);
+      ctx.fillStyle = p.type === 'blood' ? '#8a2a1e' : '#cbb894';
+      const r = (p.big ? 7 : 3) * (1.4 - a * 0.4);
+      ctx.beginPath(); ctx.arc(s.x, s.y - 6 - (p.z || 0) * 12, r, 0, 6.3); ctx.fill();
+      ctx.restore();
+    }
+
+    // floating text
+    ctx.textAlign = 'center';
+    for (const f of game.floats) {
+      const s = isoToScreen(f.x, f.y);
+      const a = clamp(f.life / 1.4, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.font = 'bold 13px Cairo, sans-serif';
+      ctx.fillStyle = f.kind === 'wood' ? '#e0b878' : f.kind === 'stone' ? '#dcdcdc' : f.kind === 'gold' ? '#ffd76a' : '#b9e08a';
+      ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3;
+      ctx.strokeText(f.text, s.x, s.y - 24 - f.t * 22);
+      ctx.fillText(f.text, s.x, s.y - 24 - f.t * 22);
+      ctx.restore();
+    }
+
+    // smoke from houses
+    for (const b of game.buildings) {
+      if (!b.done) continue;
+      if (b.type !== 'house' && b.type !== 'keep' && b.type !== 'barracks') continue;
+      const p = isoToScreen(b.gx + b.size / 2, b.gy + b.size / 2);
+      if (!vis(p)) continue;
+      const n = 3;
+      for (let i = 0; i < n; i++) {
+        const ph = (time * 0.35 + i / n + b.id * 0.13) % 1;
+        const yy = p.y - 34 - ph * 46;
+        const xx = p.x + 8 + Math.sin(ph * 5 + b.id) * 8 + ph * 10;
+        ctx.globalAlpha = (1 - ph) * 0.24;
+        ctx.fillStyle = '#e6e0d4';
+        ctx.beginPath(); ctx.arc(xx, yy, 4 + ph * 9, 0, 6.3); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // vignette / grade
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const g2 = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.78);
+    g2.addColorStop(0, 'rgba(0,0,0,0)');
+    g2.addColorStop(1, 'rgba(10,6,2,.42)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, this.w, this.h);
+    // warm sunlight wash
+    const g3 = ctx.createLinearGradient(0, 0, this.w, this.h);
+    g3.addColorStop(0, 'rgba(255,214,140,.10)');
+    g3.addColorStop(0.5, 'rgba(255,200,120,0)');
+    g3.addColorStop(1, 'rgba(40,30,80,.10)');
+    ctx.fillStyle = g3;
+    ctx.fillRect(0, 0, this.w, this.h);
+  }
+
+  // ---------------- minimap ----------------
+  drawMinimap(mctx, size, time) {
+    const game = this.game;
+    const s = size / game.w;
+    mctx.clearRect(0, 0, size, size);
+    for (let y = 0; y < game.h; y++) {
+      for (let x = 0; x < game.w; x++) {
+        const t = game.terrain[game.idx(x, y)];
+        let c = '#4d6b3a';
+        if (t === T.WATER) c = '#2f5a63';
+        else if (t === T.SAND) c = '#b5a273';
+        else if (t === T.DIRT) c = '#8a7048';
+        else if (t === T.TREE) c = '#2c4522';
+        else if (t === T.ROCK) c = '#7a7568';
+        else if (t === T.BUSH) c = '#3f5a2c';
+        mctx.fillStyle = c;
+        mctx.fillRect(x * s, y * s, Math.ceil(s), Math.ceil(s));
+      }
+    }
+    for (const b of game.buildings) {
+      mctx.fillStyle = b.side === 0 ? '#8fc46a' : '#e06a5a';
+      mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
+    }
+    for (const u of game.units) {
+      mctx.fillStyle = u.side === 0 ? '#d8f0b8' : '#ffb4a4';
+      mctx.fillRect(u.x * s - 1, u.y * s - 1, 2, 2);
+    }
+    // viewport
+    const z = this.cam.zoom;
+    const vw = this.w / z, vh = this.h / z;
+    const tl = screenToIso(this.cam.x - vw / 2, this.cam.y - vh / 2);
+    const br = screenToIso(this.cam.x + vw / 2, this.cam.y + vh / 2);
+    mctx.strokeStyle = 'rgba(255,240,200,.75)';
+    mctx.lineWidth = 1.5;
+    mctx.beginPath();
+    mctx.rect(tl.x * s, tl.y * s, (br.x - tl.x) * s, (br.y - tl.y) * s);
+    mctx.stroke();
+  }
+}

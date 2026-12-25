@@ -1,0 +1,471 @@
+// ---------------------------------------------------------------
+// صلاح الدين - building art (isometric, hand-painted look)
+// ---------------------------------------------------------------
+import { TILE_W, TILE_H, Assets, clamp } from './util.js';
+import { diamond, poly } from './sprites.js';
+
+const HW = TILE_W / 2, HH = TILE_H / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const HEIGHTS = { keep: 52, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28 };
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  r = clamp(Math.round(r + amt), 0, 255); g = clamp(Math.round(g + amt), 0, 255); b = clamp(Math.round(b + amt), 0, 255);
+  return `rgb(${r},${g},${b})`;
+}
+
+function shadow(ctx, cx, cy, wT, dT) {
+  const w = (wT + dT) * HW, h = (wT + dT) * HH;
+  ctx.save();
+  const g = ctx.createRadialGradient(cx + 6, cy + 6, 2, cx + 6, cy + 6, w * 0.62);
+  g.addColorStop(0, 'rgba(12,8,4,.38)');
+  g.addColorStop(0.65, 'rgba(12,8,4,.18)');
+  g.addColorStop(1, 'rgba(12,8,4,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(cx + 6, cy + 6, w * 0.6, h * 0.72, 0, 0, 6.3);
+  ctx.fill();
+  ctx.restore();
+}
+
+// masonry / tile pattern on an arbitrary quad face
+function faceBricks(ctx, aT, bT, aB, bB, rows, base, light, mortar, tileW) {
+  poly(ctx, [aT, bT, bB, aB], base);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(aT[0], aT[1]); ctx.lineTo(bT[0], bT[1]); ctx.lineTo(bB[0], bB[1]); ctx.lineTo(aB[0], aB[1]);
+  ctx.closePath(); ctx.clip();
+  const n = Math.max(2, rows);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const x0 = lerp(aT[0], aB[0], t), y0 = lerp(aT[1], aB[1], t);
+    const x1 = lerp(bT[0], bB[0], t), y1 = lerp(bT[1], bB[1], t);
+    ctx.strokeStyle = mortar; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    // vertical joints, staggered
+    const cols = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / (tileW || 16)));
+    const off = (i % 2) * 0.5;
+    for (let c = 0; c <= cols; c++) {
+      const u = (c + off) / cols;
+      if (u <= 0 || u >= 1) continue;
+      const jx = lerp(x0, x1, u), jy = lerp(y0, y1, u);
+      const jt = (i - 1) / n;
+      const jx2 = lerp(lerp(aT[0], bT[0], u), lerp(aB[0], bB[0], u), jt);
+      const jy2 = lerp(lerp(aT[1], bT[1], u), lerp(aB[1], bB[1], u), jt);
+      ctx.beginPath(); ctx.moveTo(jx, jy); ctx.lineTo(jx2, jy2); ctx.stroke();
+    }
+    // highlight on the row's top edge
+    ctx.strokeStyle = light; ctx.globalAlpha = 0.25;
+    ctx.beginPath(); ctx.moveTo(x0, y0 - 1); ctx.lineTo(x1, y1 - 1); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+// solid isometric box. cx,cy = centre of the base diamond.
+export function isoBox(ctx, cx, cy, wT, dT, height, opt = {}) {
+  const w = (wT + dT) * HW, h = (wT + dT) * HH;
+  const cyT = cy, cyB = cy;
+  const L = [cx - w / 2, cy], B = [cx, cy + h / 2], R = [cx + w / 2, cy];
+  const Lt = [L[0], L[1] - height], Bt = [B[0], B[1] - height], Rt = [R[0], R[1] - height];
+  const baseL = opt.left || '#9a8f7c';
+  const baseR = opt.right || '#b9ad96';
+  // left face (darker)
+  faceBricks(ctx, Lt, Bt, L, B, opt.rows || Math.max(2, Math.round(height / 9)), baseL, '#fff2d0', 'rgba(46,36,24,.30)', opt.tileW || 15);
+  // right face (lit)
+  faceBricks(ctx, Bt, Rt, B, R, opt.rows || Math.max(2, Math.round(height / 9)), baseR, '#fff8e0', 'rgba(46,36,24,.22)', opt.tileW || 15);
+  // ambient occlusion at the bottom of the walls
+  ctx.save();
+  const gOccl = ctx.createLinearGradient(0, cy - height * 0.45, 0, cy + h / 2);
+  gOccl.addColorStop(0, 'rgba(30,20,10,0)');
+  gOccl.addColorStop(1, 'rgba(30,20,10,.34)');
+  poly(ctx, [L, B, Bt, Lt], gOccl);
+  poly(ctx, [B, R, Rt, Bt], gOccl);
+  ctx.restore();
+  // top face
+  ctx.save();
+  diamond(ctx, cx, cy - height, wT, dT);
+  ctx.fillStyle = opt.top || shade(baseR, 16);
+  ctx.fill();
+  if (Assets.pat.stone && opt.topTex !== false) {
+    ctx.globalAlpha = 0.28; ctx.fillStyle = Assets.pat.stone; ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  diamond(ctx, cx, cy - height, wT, dT);
+  ctx.strokeStyle = 'rgba(40,30,18,.45)'; ctx.lineWidth = 1; ctx.stroke();
+  // top rim light on the two back edges
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,244,214,.35)'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, cy - height); ctx.lineTo(cx, cy - height - h / 2); ctx.lineTo(cx + w / 2, cy - height);
+  ctx.stroke();
+  ctx.restore();
+  return { top: cy - height - h / 2, bot: cy + h / 2, left: cx - w / 2, right: cx + w / 2, h, height };
+}
+
+// hip roof with a short ridge: reads like a real building, not a tent
+export function roof(ctx, cx, cy, wT, dT, baseY, rise, opt = {}) {
+  const ov = opt.overhang || 1.08;
+  const w = (wT + dT) * HW * ov, h = (wT + dT) * HH * ov;
+  const L = [cx - w / 2, cy - baseY], B = [cx, cy + h / 2 - baseY], R = [cx + w / 2, cy - baseY];
+  const Tp = [cx, cy - h / 2 - baseY];
+  const f1 = opt.ridgeA || 0.3, f2 = opt.ridgeB || 0.7;
+  const P1 = [lerp(L[0], R[0], f1), lerp(L[1], R[1], f1) - rise];
+  const P2 = [lerp(L[0], R[0], f2), lerp(L[1], R[1], f2) - rise];
+  const cL = opt.c1 || '#a75f34', cR = opt.c2 || '#c07a44', cF = opt.c3 || '#b76a3c';
+  // left slope
+  poly(ctx, [L, B, P1], cL);
+  // right slope
+  poly(ctx, [B, R, P2], cR);
+  // front slope between the two ridge points
+  poly(ctx, [B, P2, P1], cF);
+  // back slopes (partly visible at the top corners)
+  poly(ctx, [L, P1, Tp], shade(cL, -12));
+  poly(ctx, [Tp, P2, R], shade(cR, -8));
+  // tile rows on the front slope
+  const rows = opt.rows || 4;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(P2[0], P2[1]); ctx.lineTo(P1[0], P1[1]); ctx.closePath(); ctx.clip();
+  for (let i = 1; i < rows; i++) {
+    const t = i / rows;
+    ctx.strokeStyle = 'rgba(58,28,12,.20)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lerp(B[0], P1[0], t), lerp(B[1], P1[1], t));
+    ctx.lineTo(lerp(B[0], P2[0], t), lerp(B[1], P2[1], t));
+    ctx.stroke();
+  }
+  ctx.restore();
+  // ridge cap
+  ctx.strokeStyle = 'rgba(255,232,186,.45)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(P1[0], P1[1]); ctx.lineTo(P2[0], P2[1]); ctx.stroke();
+  // eave shadow under the roof edge
+  ctx.save();
+  ctx.globalAlpha = 0.30;
+  poly(ctx, [[L[0], L[1]], [B[0], B[1] + 3], [R[0], R[1]], [R[0], R[1] - 3], [B[0], B[1] - 2], [L[0], L[1] - 3]], '#2a1808');
+  ctx.restore();
+  return P1;
+}
+
+function flag(ctx, x, y, t, col = '#c8442f') {
+  const w = Math.sin(t * 3) * 2.2;
+  ctx.strokeStyle = '#4a3a24'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 24); ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 24);
+  ctx.quadraticCurveTo(x + 9 + w, y - 22, x + 16 + w, y - 18.5);
+  ctx.quadraticCurveTo(x + 9 + w, y - 16, x, y - 12);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.3)';
+  ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.quadraticCurveTo(x + 7 + w, y - 22.5, x + 11 + w, y - 20); ctx.lineTo(x, y - 19); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e0b862';
+  ctx.beginPath(); ctx.arc(x, y - 25.5, 1.6, 0, 6.3); ctx.fill();
+}
+
+function crenels(ctx, cx, cy, wT, dT, y, col = '#d3c7ae', dark = '#a89c84') {
+  const w = (wT + dT) * HW, h = (wT + dT) * HH;
+  const n = Math.max(3, Math.round((wT + dT) * 1.5));
+  for (let i = 0; i <= n; i++) {
+    const k = i / n;
+    let px, py, edge;
+    if (k <= 0.5) { const q = k / 0.5; px = lerp(cx - w / 2, cx, q); py = lerp(cy - y, cy + h / 2 - y, q); edge = 0; }
+    else { const q = (k - 0.5) / 0.5; px = lerp(cx, cx + w / 2, q); py = lerp(cy + h / 2 - y, cy - y, q); edge = 1; }
+    ctx.fillStyle = edge ? col : dark;
+    ctx.fillRect(px - 3.2, py - 7, 6.4, 7.5);
+    ctx.fillStyle = 'rgba(255,246,220,.28)';
+    ctx.fillRect(px - 3.2, py - 7, 6.4, 1.6);
+  }
+}
+
+export function drawBuilding(ctx, b, time, opt = {}) {
+  const s = b.size;
+  const cx = b.cx, cy = b.cy;
+  const t = b.type;
+  const H = HEIGHTS[t] || 20;
+  const done = b.done !== false;
+  const flash = b.hitFlash || 0;
+
+  if (!opt.icon) shadow(ctx, cx, cy, s, s);
+
+  if (!done) {
+    drawConstruction(ctx, b, time, cx, cy);
+    if (!opt.icon) drawHpBar(ctx, b, cx, cy, s);
+    return;
+  }
+
+  switch (t) {
+    case 'keep': {
+      const wallH = 26, towerH = H;
+      // curtain walls along the two front edges
+      const w = s * HW, h = s * HH;
+      // left wall segment
+      isoBox(ctx, cx - w / 2 + s * 0.22, cy + s * 0.02, s * 0.3, s * 0.72, wallH, { left: '#9b9080', right: '#b6ab97', top: '#c6bba5', rows: 4 });
+      // right wall segment
+      isoBox(ctx, cx + s * 0.24, cy - s * 0.0, s * 0.72, s * 0.3, wallH, { left: '#9b9080', right: '#b6ab97', top: '#c6bba5', rows: 4 });
+      crenels(ctx, cx - w / 2 + s * 0.22, cy + s * 0.02 - wallH, s * 0.3, s * 0.72, 0);
+      crenels(ctx, cx + s * 0.24, cy - wallH, s * 0.72, s * 0.3, 0);
+      // corner towers
+      for (const [dx, dy, sc] of [[-0.62, 0.62, 0.36], [0.62, 0.62, 0.34], [0.62, -0.62, 0.32]]) {
+        const tx = cx + dx * w * 0.72, ty = cy + dy * h * 0.72;
+        isoBox(ctx, tx, ty, s * sc, s * sc, wallH + 14, { left: '#948a79', right: '#b0a591', top: '#c1b6a0', rows: 6 });
+        crenels(ctx, tx, ty - wallH - 14, s * sc, s * sc, 0, '#d8ccb2', '#ab9f86');
+      }
+      // central keep tower
+      const ty2 = cy - 4;
+      isoBox(ctx, cx, ty2, s * 0.52, s * 0.52, towerH, { left: '#9d9280', right: '#bcb09a', top: '#cabfa8', rows: 7, tileW: 13 });
+      crenels(ctx, cx, ty2 - towerH, s * 0.52, s * 0.52, 0, '#ded2b8', '#b0a48c');
+      // gate at the front corner
+      ctx.fillStyle = '#2b1e12';
+      ctx.beginPath();
+      const dx0 = cx + 2, dy0 = cy + s * HH * 0.42;
+      ctx.moveTo(dx0 - 8, dy0); ctx.lineTo(dx0 - 8, dy0 - 15);
+      ctx.quadraticCurveTo(dx0, dy0 - 25, dx0 + 8, dy0 - 15);
+      ctx.lineTo(dx0 + 8, dy0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.6; ctx.stroke();
+      // banners + flags
+      flag(ctx, cx - 16, ty2 - towerH - 2, time, '#c8442f');
+      flag(ctx, cx + 16, ty2 - towerH - 2, time + 1.1, '#e0b862');
+      // braziers
+      for (const [bx, by] of [[-0.66, 0.66], [0.66, 0.66]]) {
+        const px = cx + bx * w * 0.72, py = cy + by * h * 0.72 - wallH - 16;
+        const f = 0.6 + Math.sin(time * 7 + bx * 3) * 0.25;
+        const g = ctx.createRadialGradient(px, py, 0, px, py, 14);
+        g.addColorStop(0, `rgba(255,180,70,${0.5 * f})`);
+        g.addColorStop(1, 'rgba(255,150,50,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 14, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#ffca5e';
+        ctx.beginPath(); ctx.ellipse(px, py, 2.2, 3.4 * f + 1.4, 0, 0, 6.3); ctx.fill();
+      }
+      break;
+    }
+    case 'house': {
+      isoBox(ctx, cx, cy, s * 0.9, s * 0.9, H, { left: '#c3b394', right: '#dccbaa', top: '#e2d2b2', rows: 3, tileW: 14 });
+      roof(ctx, cx, cy, s * 0.9, s * 0.9, H, 15, { c1: '#8f5230', c2: '#ad6a3e', rows: 4 });
+      // chimney
+      ctx.fillStyle = '#a89c84';
+      ctx.fillRect(cx + 7, cy - H - 24, 6, 14);
+      ctx.fillStyle = '#8a7f6a';
+      ctx.fillRect(cx + 7, cy - H - 26, 6, 3);
+      // door + windows
+      ctx.fillStyle = '#3b2a18';
+      ctx.fillRect(cx - 4, cy - 5, 9, 12);
+      ctx.strokeStyle = 'rgba(255,240,210,.35)'; ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 4, cy - 5, 9, 12);
+      ctx.fillStyle = '#2e2318';
+      ctx.fillRect(cx - 14, cy - H + 4, 5, 6);
+      ctx.fillRect(cx + 4, cy - H + 3, 5, 6);
+      ctx.fillStyle = 'rgba(255,214,130,.35)';
+      ctx.fillRect(cx - 14, cy - H + 4, 5, 2);
+      break;
+    }
+    case 'farm': {
+      const w = s * HW * 0.98;
+      ctx.save();
+      diamond(ctx, cx, cy, s * 0.96, s * 0.96);
+      ctx.fillStyle = '#7d5f34'; ctx.fill();
+      ctx.clip();
+      for (let i = -4; i <= 4; i++) {
+        ctx.strokeStyle = i % 2 ? 'rgba(96,70,34,.85)' : 'rgba(140,108,56,.85)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - w, cy + i * 4.6);
+        ctx.lineTo(cx + w, cy + i * 4.6);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(214,186,86,.95)';
+      for (let i = 0; i < 40; i++) {
+        const px = cx + Math.sin(i * 12.9) * w * 0.85;
+        const py = cy + Math.cos(i * 7.3) * 13;
+        ctx.fillRect(px, py - 4, 1.8, 4);
+      }
+      ctx.restore();
+      // barn
+      isoBox(ctx, cx - 12, cy - 10, s * 0.34, s * 0.34, 15, { left: '#b08a5a', right: '#caa274', top: '#d6ae7c', rows: 2, tileW: 12 });
+      roof(ctx, cx - 12, cy - 10, s * 0.34, s * 0.34, 15, 8, { c1: '#8e6f2e', c2: '#a8863c', rows: 3 });
+      // scarecrow
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx + 15, cy + 5); ctx.lineTo(cx + 15, cy - 15);
+      ctx.moveTo(cx + 10, cy - 10); ctx.lineTo(cx + 20, cy - 10); ctx.stroke();
+      ctx.fillStyle = '#d8c48a';
+      ctx.beginPath(); ctx.arc(cx + 15, cy - 18, 2.8, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#a8845a';
+      ctx.beginPath(); ctx.moveTo(cx + 10, cy - 8); ctx.lineTo(cx + 20, cy - 8); ctx.lineTo(cx + 18, cy - 2); ctx.lineTo(cx + 12, cy - 2); ctx.closePath(); ctx.fill();
+      break;
+    }
+    case 'woodcutter': {
+      isoBox(ctx, cx, cy, s * 0.68, s * 0.68, H, { left: '#9c7a4e', right: '#b8946a', top: '#c8a478', rows: 3, tileW: 13 });
+      roof(ctx, cx, cy, s * 0.68, s * 0.68, H, 10, { c1: '#6f5330', c2: '#8a6a3c', rows: 3 });
+      // log pile
+      for (let i = 0; i < 3; i++) {
+        const lx = cx + 13, ly = cy + 2 - i * 4.2;
+        ctx.fillStyle = '#7a5a34';
+        ctx.fillRect(lx, ly - 4, 15, 4.2);
+        ctx.fillStyle = '#c9a978';
+        ctx.beginPath(); ctx.ellipse(lx + 15, ly - 1.9, 1.9, 2.1, 0, 0, 6.3); ctx.fill();
+      }
+      // stump
+      ctx.fillStyle = '#6b4a28';
+      ctx.beginPath(); ctx.ellipse(cx - 17, cy + 5, 4.2, 2.6, 0, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#a8794a';
+      ctx.beginPath(); ctx.ellipse(cx - 17, cy + 4, 3.4, 1.9, 0, 0, 6.3); ctx.fill();
+      break;
+    }
+    case 'quarry': {
+      isoBox(ctx, cx, cy, s * 0.7, s * 0.7, 9, { left: '#8e8a80', right: '#a8a49a', top: '#b6b2a6', rows: 2, tileW: 14 });
+      for (let i = 0; i < 4; i++) {
+        const px = cx - 13 + (i % 2) * 14, py = cy - 6 - Math.floor(i / 2) * 9;
+        ctx.fillStyle = i % 2 ? '#cdc9bc' : '#b4b0a4';
+        ctx.fillRect(px, py, 12, 8);
+        ctx.strokeStyle = 'rgba(60,54,44,.35)'; ctx.lineWidth = 1; ctx.strokeRect(px, py, 12, 8);
+        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(px, py, 12, 2);
+      }
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx + 15, cy + 2); ctx.lineTo(cx + 15, cy - 28); ctx.lineTo(cx + 27, cy - 21); ctx.stroke();
+      ctx.strokeStyle = '#b8ac90'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx + 27, cy - 21); ctx.lineTo(cx + 27, cy - 8); ctx.stroke();
+      ctx.fillStyle = '#9a958a'; ctx.fillRect(cx + 24, cy - 8, 6, 5);
+      break;
+    }
+    case 'market': {
+      isoBox(ctx, cx, cy, s * 0.76, s * 0.76, 9, { left: '#b3a184', right: '#cbb99a', top: '#d6c4a4', rows: 2, tileW: 13 });
+      for (let i = 0; i < 2; i++) {
+        const ax = cx - 13 + i * 22, ay = cy - 12 - i * 3;
+        ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(ax - 9, ay + 10); ctx.lineTo(ax - 9, ay - 13);
+        ctx.moveTo(ax + 9, ay + 10); ctx.lineTo(ax + 9, ay - 13); ctx.stroke();
+        ctx.fillStyle = i ? '#b8462f' : '#2f6b4f';
+        ctx.beginPath();
+        ctx.moveTo(ax - 12, ay - 12); ctx.lineTo(ax + 12, ay - 12);
+        ctx.lineTo(ax + 9, ay - 19); ctx.lineTo(ax - 9, ay - 19); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,250,230,.8)';
+        ctx.fillRect(ax - 12, ay - 15.5, 24, 2);
+        // wares
+        ctx.fillStyle = '#d9a53a';
+        ctx.beginPath(); ctx.arc(ax - 4, ay + 6, 3, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#9c4a3a';
+        ctx.beginPath(); ctx.arc(ax + 4, ay + 6, 3, 0, 6.3); ctx.fill();
+      }
+      break;
+    }
+    case 'barracks': {
+      isoBox(ctx, cx, cy, s * 0.9, s * 0.9, H, { left: '#a3967f', right: '#bfb299', top: '#cbbda3', rows: 4, tileW: 14 });
+      roof(ctx, cx, cy, s * 0.9, s * 0.9, H, 13, { c1: '#7a3b2a', c2: '#964c34', rows: 4 });
+      flag(ctx, cx - 20, cy + 6, time, '#c8442f');
+      flag(ctx, cx + 20, cy + 6, time + .8, '#c8442f');
+      ctx.fillStyle = '#2b1e12';
+      ctx.fillRect(cx - 8, cy - 14, 16, 18);
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy + 4); ctx.stroke();
+      // spear rack
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(cx + 20 + i * 3, cy + 7); ctx.lineTo(cx + 22 + i * 3, cy - 9); ctx.stroke();
+        ctx.fillStyle = '#dfe6ee';
+        ctx.beginPath(); ctx.moveTo(cx + 22 + i * 3, cy - 9); ctx.lineTo(cx + 21 + i * 3, cy - 5); ctx.lineTo(cx + 23.4 + i * 3, cy - 5); ctx.closePath(); ctx.fill();
+      }
+      break;
+    }
+    case 'tower': {
+      isoBox(ctx, cx, cy, s * 0.62, s * 0.62, H, { left: '#9b9080', right: '#b8ad98', top: '#c7bca6', rows: 8, tileW: 12 });
+      crenels(ctx, cx, cy - H, s * 0.62, s * 0.62, 0, '#ded2b8', '#b0a48c');
+      ctx.fillStyle = '#241a10';
+      ctx.fillRect(cx - 2, cy - H + 8, 3.2, 10);
+      ctx.fillRect(cx - 10, cy - H + 18, 3.2, 9);
+      ctx.fillRect(cx + 6, cy - H + 16, 3.2, 9);
+      flag(ctx, cx, cy - H - 8, time, '#c8442f');
+      break;
+    }
+    case 'wall': {
+      isoBox(ctx, cx, cy, s * 0.94, s * 0.94, H, { left: '#9b9080', right: '#b8ad98', top: '#c7bca6', rows: 4, tileW: 13 });
+      crenels(ctx, cx, cy - H, s * 0.94, s * 0.94, 0, '#ded2b8', '#b0a48c');
+      break;
+    }
+    case 'gate': {
+      isoBox(ctx, cx, cy, s * 0.88, s * 0.88, H, { left: '#9b9080', right: '#b8ad98', top: '#c7bca6', rows: 5, tileW: 13 });
+      crenels(ctx, cx, cy - H, s * 0.88, s * 0.88, 0, '#ded2b8', '#b0a48c');
+      ctx.fillStyle = '#2b1e12';
+      ctx.beginPath();
+      ctx.moveTo(cx - 11, cy + 7); ctx.lineTo(cx - 11, cy - 6);
+      ctx.quadraticCurveTo(cx, cy - 18, cx + 11, cy - 6);
+      ctx.lineTo(cx + 11, cy + 7); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.6; ctx.stroke();
+      break;
+    }
+  }
+
+  if (flash > 0) {
+    ctx.save();
+    ctx.globalAlpha = flash * 0.4;
+    ctx.fillStyle = '#ff5a3c';
+    diamond(ctx, cx, cy - H * 0.5, s, s);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (!opt.icon) drawHpBar(ctx, b, cx, cy, s);
+}
+
+function drawConstruction(ctx, b, time, cx, cy) {
+  const s = b.size, p = b.progress || 0;
+  const H = (HEIGHTS[b.type] || 20) * (0.2 + p * 0.8);
+  isoBox(ctx, cx, cy, s * 0.94, s * 0.94, 5, { left: '#8a8072', right: '#a09580', top: '#ab9f88', rows: 1, tileW: 14 });
+  if (p > 0.2) {
+    isoBox(ctx, cx, cy, s * 0.78, s * 0.78, H, { left: '#948a79', right: '#b0a591', top: '#bdb29b', rows: 3 });
+  }
+  ctx.strokeStyle = '#9a7442'; ctx.lineWidth = 2;
+  const w = (s + s) * HW * 0.44, h = (s + s) * HH * 0.44;
+  for (const [sx, sy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * w, cy + sy * h);
+    ctx.lineTo(cx + sx * w, cy + sy * h - H - 14);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(154,116,66,.75)'; ctx.lineWidth = 1.4;
+  for (let i = 1; i <= 2; i++) {
+    const yy = cy - (H + 14) * (i / 3);
+    ctx.beginPath(); ctx.moveTo(cx - w, yy + h * 0.2); ctx.lineTo(cx + w, yy - h * 0.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + w, yy + h * 0.2); ctx.lineTo(cx - w, yy - h * 0.2); ctx.stroke();
+  }
+  // progress badge
+  ctx.fillStyle = 'rgba(10,8,6,.7)';
+  ctx.fillRect(cx - 20, cy - H - 32, 40, 7);
+  ctx.fillStyle = '#e0b862';
+  ctx.fillRect(cx - 19, cy - H - 31, 38 * p, 5);
+}
+
+export function drawHpBar(ctx, b, cx, cy, s) {
+  if (b.hp >= b.maxHp - 0.5) return;
+  const w = 34, h = 4;
+  const y = cy - (HEIGHTS[b.type] || 20) - 18;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);
+  ctx.fillStyle = b.side === 0 ? '#7fbf5a' : '#d0553f';
+  ctx.fillRect(cx - w / 2, y, w * clamp(b.hp / b.maxHp, 0, 1), h);
+}
+
+export function footprint(ctx, cx, cy, size, color, alpha = 0.35) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  diamond(ctx, cx, cy, size, size);
+  ctx.fillStyle = color; ctx.fill();
+  ctx.globalAlpha = Math.min(1, alpha + 0.45);
+  diamond(ctx, cx, cy, size, size);
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
+
+export function selectionRing(ctx, cx, cy, r, color = '#e0b862', t = 0) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r, r * 0.5, 0, 0, 6.3);
+  ctx.stroke();
+  ctx.globalAlpha = 0.35 + Math.sin(t * 4) * 0.15;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r * 1.18, r * 0.6, 0, 0, 6.3);
+  ctx.stroke();
+  ctx.restore();
+}

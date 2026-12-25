@@ -1,0 +1,272 @@
+// ---------------------------------------------------------------
+// صلاح الدين - bootstrap, input, main loop
+// ---------------------------------------------------------------
+import { Assets, clamp, isoToScreen, screenToIso, TILE_W } from './util.js';
+import { Game, BUILDINGS, UNITS } from './game.js';
+import { Renderer } from './render.js';
+import { UI } from './ui.js';
+
+const errbox = document.getElementById('errbox');
+function showErr(msg) {
+  errbox.style.display = 'block';
+  errbox.textContent = String(msg).slice(0, 800);
+}
+window.addEventListener('error', (e) => showErr((e.error && e.error.stack) || e.message));
+window.addEventListener('unhandledrejection', (e) => showErr((e.reason && (e.reason.stack || e.reason.message)) || e.reason));
+
+const canvas = document.getElementById('game');
+let game, renderer, ui;
+let running = false;
+let last = 0;
+let time = 0;
+let paused = false;
+
+async function boot() {
+  try { await Assets.load(); } catch (e) { }
+  const ctx = canvas.getContext('2d');
+  try { Assets.makePatterns(ctx); } catch (e) { }
+  game = new Game({ seed: 20261225 });
+  renderer = new Renderer(canvas, game);
+  ui = new UI(game, renderer);
+  window.__game = game; window.__ui = ui; window.__r = renderer;
+  game.onEvent = (type, data) => {
+    if (type === 'built' && data.building.side === 0) ui.toast('خلص ' + BUILDINGS[data.building.type].name, 'good');
+    if (type === 'trained' && data.unit.side === 0) ui.toast('اتدرّب ' + UNITS[data.unit.type].name, 'good');
+    if (type === 'wave') ui.toast('جيش العدو بيتحرك نحوك!', 'bad');
+    if (type === 'over') endGame(data.result);
+    if (type === 'destroyed' && data.building.side === 0) ui.toast('اتهدم ' + BUILDINGS[data.building.type].name, 'bad');
+  };
+  bindInput();
+  const q = new URLSearchParams(location.search);
+  if (q.has('auto')) {
+    document.getElementById('start').classList.add('gone');
+    document.body.classList.add('playing');
+    running = true;
+    const warm = Math.min(600, parseFloat(q.get('warm') || '0'));
+    for (let i = 0; i < warm * 20; i++) game.update(0.05);
+    if (q.has('place')) {
+      // debug: drop a few buildings so screenshots show the village
+      const spots = [[13, 36], [17, 40], [20, 36], [12, 34], [16, 46]];
+      const types = ['farm', 'house', 'quarry', 'woodcutter', 'house'];
+      spots.forEach((s, i) => { const r = game.placeBuilding(types[i], s[0], s[1], 0); if (r.ok) { r.building.progress = 1; r.building.done = true; } });
+      game.recalcPop();
+      for (let i = 0; i < 60; i++) game.update(0.05);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function endGame(result) {
+  const el = document.getElementById('start');
+  document.getElementById('start-hint').textContent = result === 'win'
+    ? 'كسّرت حصن العدو. المملكة خلصت على إيدك.'
+    : 'حصنك وقع. جرّب تاني بجيش أقوى وبيوت أكتر.';
+  const h1 = el.querySelector('h1');
+  h1.textContent = result === 'win' ? 'انتصار!' : 'خسارة';
+  el.querySelector('.sub').textContent = result === 'win' ? 'الله أكبر، الحمد لله' : 'المعركة لسه ما خلصتش';
+  el.querySelector('#btn-play').textContent = 'العب تاني';
+  el.classList.remove('gone');
+  el.querySelector('#btn-play').onclick = () => {
+    game.reset();
+    ui.selectNone();
+    ui.placing = null;
+    el.classList.add('gone');
+    document.body.classList.add('playing');
+    renderer.centerOn(9, 45);
+  };
+}
+
+// ---------------- input ----------------
+function bindInput() {
+  let dragging = false, moved = 0;
+  let lastX = 0, lastY = 0, downX = 0, downY = 0;
+  const pointers = new Map();
+  let pinchDist = 0;
+
+  const pos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, pos(e));
+    if (pointers.size === 1) {
+      dragging = true; moved = 0;
+      const p = pos(e); lastX = p.x; lastY = p.y; downX = p.x; downY = p.y;
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!running) return;
+    const p = pos(e);
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
+    // placement ghost follows the pointer
+    if (ui.placing) {
+      const w = renderer.screenToWorld(p.x, p.y);
+      const size = BUILDINGS[ui.placing.type].size;
+      ui.placing.gx = clamp(Math.round(w.x - size / 2), 0, game.w - size);
+      ui.placing.gy = clamp(Math.round(w.y - size / 2), 0, game.h - size);
+    }
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0) {
+        renderer.cam.zoom = clamp(renderer.cam.zoom * (d / pinchDist), 0.55, 1.9); renderer.userZoomed = true;
+        renderer.clampCam();
+      }
+      pinchDist = d;
+      return;
+    }
+    if (!dragging) return;
+    const dx = p.x - lastX, dy = p.y - lastY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    lastX = p.x; lastY = p.y;
+    if (moved > 6) {
+      renderer.cam.x -= dx / renderer.cam.zoom;
+      renderer.cam.y -= dy / renderer.cam.zoom;
+      renderer.clampCam();
+    }
+  });
+
+  const up = (e) => {
+    if (!running) return;
+    const p = pos(e);
+    const wasTap = dragging && moved < 10 && pointers.size === 1;
+    pointers.delete(e.pointerId);
+    dragging = pointers.size > 0;
+    pinchDist = 0;
+    if (!wasTap) return;
+    handleTap(p.x, p.y);
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); dragging = pointers.size > 0; });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    renderer.cam.zoom = clamp(renderer.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.55, 1.9); renderer.userZoomed = true;
+    renderer.clampCam();
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (!running) return;
+    const k = e.key;
+    if (k === 'Escape') { ui.cancelPlacing(); ui.selectNone(); }
+    if (k === ' ') { togglePause(); e.preventDefault(); }
+    const map = { '1': 'house', '2': 'farm', '3': 'woodcutter', '4': 'quarry', '5': 'market', '6': 'barracks', '7': 'tower', '8': 'wall', '9': 'gate' };
+    if (map[k]) ui.startPlacing(map[k]);
+    const pan = 60 / renderer.cam.zoom;
+    if (k === 'ArrowLeft' || k === 'a') renderer.cam.x -= pan;
+    if (k === 'ArrowRight' || k === 'd') renderer.cam.x += pan;
+    if (k === 'ArrowUp' || k === 'w') renderer.cam.y -= pan;
+    if (k === 'ArrowDown' || k === 's') renderer.cam.y += pan;
+    renderer.clampCam();
+  });
+
+  document.getElementById('btn-speed').onclick = () => {
+    const steps = [1, 2, 3];
+    const i = steps.indexOf(game.speed);
+    game.speed = steps[(i + 1) % steps.length];
+    document.getElementById('btn-speed').textContent = game.speed === 1 ? '١×' : game.speed === 2 ? '٢×' : '٣×';
+  };
+  document.getElementById('btn-pause').onclick = togglePause;
+  document.getElementById('btn-menu').onclick = () => {
+    ui.toast('اللعبة: صلاح الدين — اضغط ⏸ للإيقاف، واسحب الخريطة للتحريك', '');
+  };
+
+  // minimap navigation
+  const mm = document.getElementById('minimap');
+  let mmDown = false;
+  const mmMove = (e) => {
+    const r = mm.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * game.w;
+    const y = (e.clientY - r.top) / r.height * game.h;
+    renderer.centerOn(x, y);
+    renderer.clampCam();
+  };
+  mm.addEventListener('pointerdown', (e) => { mmDown = true; mm.setPointerCapture(e.pointerId); mmMove(e); });
+  mm.addEventListener('pointermove', (e) => { if (mmDown) mmMove(e); });
+  mm.addEventListener('pointerup', () => { mmDown = false; });
+}
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? '▶' : '⏸';
+  ui.toast(paused ? 'اللعبة متوقفة' : 'يلا نكمل', '');
+}
+
+function handleTap(px, py) {
+  const w = renderer.screenToWorld(px, py);
+  // placing a building
+  if (ui.placing) {
+    const size = BUILDINGS[ui.placing.type].size;
+    const gx = clamp(Math.round(w.x - size / 2), 0, game.w - size);
+    const gy = clamp(Math.round(w.y - size / 2), 0, game.h - size);
+    const r = game.placeBuilding(ui.placing.type, gx, gy, 0);
+    if (!r.ok) { ui.toast(r.why, 'bad'); return; }
+    if (!isTouchLike) ui.cancelPlacing();
+    ui.select({ kind: 'building', building: r.building });
+    ui.hint('build', 'الفلاحين هيبدأوا يبنوا. ابنِ بيوت أكتر عشان السكان يزيدوا');
+    return;
+  }
+  const hit = game.pick(w.x, w.y);
+  // move / attack order with a selection
+  if (ui.selected && ui.selected.kind === 'unit' && ui.selected.units.length) {
+    const mine = ui.selected.units[0].side === 0;
+    if (hit.kind === 'ground') {
+      if (mine) {
+        game.orderUnits(ui.selected.units, w.x, w.y);
+        ui.moveMarker = { gx: Math.floor(w.x), gy: Math.floor(w.y), t: 1 };
+      }
+      return;
+    }
+    if (hit.kind === 'unit' && hit.unit.side !== ui.selected.units[0].side && mine) {
+      game.attackTarget(ui.selected.units, hit.unit);
+      return;
+    }
+    if (hit.kind === 'building' && hit.building.side !== ui.selected.units[0].side && mine) {
+      game.attackTarget(ui.selected.units, hit.building);
+      return;
+    }
+  }
+  if (hit.kind === 'ground') { ui.selectNone(); return; }
+  ui.select(hit);
+  if (hit.kind === 'unit' && hit.unit.side === 0 && hit.unit.type === 'peasant') {
+    ui.hint('peasant', 'الفلاح بيشتغل لوحده في أقرب مبنى محتاج عامل');
+  }
+}
+
+const isTouchLike = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+// ---------------- loop ----------------
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0);
+  last = ts;
+  time += dt;
+  if (running && !paused) game.update(dt);
+  else if (game) game.updateFx(dt);
+  if (renderer && ui) {
+    renderer.draw(time, ui);
+    if (running) ui.refresh(dt, time);
+  }
+}
+
+// ---------------- start ----------------
+document.getElementById('btn-play').onclick = () => {
+  document.getElementById('start').classList.add('gone');
+  document.body.classList.add('playing');
+  running = true;
+  renderer.centerOn(9, 45);
+  ui.toast('ابنِ مزرعة وحطاب وبيوت… وابعت الجيش يكسّر حصن العدو', 'good');
+};
+
+window.addEventListener('resize', () => {
+  if (renderer) { renderer.resize(); renderer.clampCam(); }
+});
+
+boot();
