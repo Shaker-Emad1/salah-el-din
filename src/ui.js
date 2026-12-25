@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------
 // صلاح الدين - HUD: resources, build bar, selection panel, toasts
 // ---------------------------------------------------------------
-import { BUILDINGS, UNITS } from './game.js';
+import { BUILDINGS, UNITS, TRAINABLE } from './game.js';
 import { fmt, clamp, isoToScreen } from './util.js';
 import { drawBuilding } from './buildings_draw.js';
 import { Art, buildingSpriteName } from './artsprites.js';
@@ -197,7 +197,8 @@ export class UI {
       if (def.jobs) html += `<div class="row"><span>العمال</span><b>${b.workers.length}/${def.jobs}</b></div>`;
       if (mine && b.type === 'barracks' && b.done) {
         html += `<div class="acts">`;
-        for (const t of ['spearman', 'archer', 'knight']) {
+        // the knight is held back until its sprite sheet exists: no art, no unit
+        for (const t of TRAINABLE) {
           const d = UNITS[t];
           const costTxt = Object.keys(d.cost).map(k => d.cost[k] + ' ' + labelOf(k)).join(' · ');
           html += `<button data-train="${t}">${d.name}<small>${costTxt}</small></button>`;

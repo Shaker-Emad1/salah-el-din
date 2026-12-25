@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<title>اختبار الاتصال - صلاح الدين</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --sand:#e6cf9e; --gold:#e0b862; --edge:rgba(224,184,98,.35); --bg:#171310; --panel:rgba(28,22,16,.92); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--sand); font-family:'Cairo',system-ui,sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; padding:14px; }
+  .wrap { width:100%; max-width:720px; background:var(--panel); border:1px solid var(--edge); border-radius:16px; padding:16px 18px; }
+  h1 { font-size:19px; margin:0 0 4px; color:var(--gold); }
+  .sub { font-size:12.5px; opacity:.72; margin:0 0 14px; line-height:1.6; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  button { flex:1 1 150px; font-family:inherit; font-weight:700; font-size:15px; color:var(--sand);
+    background:rgba(224,184,98,.12); border:1px solid var(--edge); border-radius:12px; padding:12px 10px; cursor:pointer; }
+  button:active { background:rgba(224,184,98,.28); }
+  button:disabled { opacity:.4; }
+  .code { font-size:30px; font-weight:900; letter-spacing:6px; color:var(--gold); text-align:center; margin:12px 0 6px; min-height:40px; }
+  input { flex:1 1 150px; font-family:inherit; font-size:19px; font-weight:700; letter-spacing:5px; text-align:center;
+    color:var(--gold); background:rgba(0,0,0,.35); border:1px solid var(--edge); border-radius:12px; padding:10px; }
+  .status { margin-top:12px; font-size:13.5px; line-height:1.7; border-top:1px solid rgba(224,184,98,.16); padding-top:10px; }
+  .ok { color:#8fc46a; } .bad { color:#e06a4a; } .wait { color:var(--gold); }
+  .log { margin-top:8px; font-size:11.5px; opacity:.62; font-family:ui-monospace,monospace; direction:ltr; text-align:left;
+    max-height:120px; overflow:auto; white-space:pre-wrap; }
+  .hint { font-size:11.5px; opacity:.55; margin-top:10px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>اختبار الاتصال المباشر</h1>
+  <p class="sub">افتح نفس الصفحة على الموبايلين. واحد يضغط «استضف» ويقول الكود للتاني، والتاني يكتبه ويضغط «انضم». لو الاتصال نجح، اللعبة هتشتغل أونلاين.</p>
+
+  <div class="row">
+    <button id="btn-host">استضف</button>
+    <input id="code" maxlength="6" placeholder="الكود" autocomplete="off" spellcheck="false">
+    <button id="btn-join">انضم</button>
+  </div>
+
+  <div class="code" id="bigcode"></div>
+  <div class="status" id="status">لسه مفيش اتصال.</div>
+  <div class="log" id="log"></div>
+  <p class="hint" id="hint">بيانات الاتصال بتم عن طريق سيرفر PeerJS المجاني. لو فشل الاتصال، هتلاقي السبب مكتوب فوق.</p>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function () {
+  var statusEl = document.getElementById('status');
+  var logEl = document.getElementById('log');
+  var bigCode = document.getElementById('bigcode');
+  var codeInput = document.getElementById('code');
+  var btnHost = document.getElementById('btn-host');
+  var btnJoin = document.getElementById('btn-join');
+  var peer = null, conn = null, pings = [];
+
+  function setStatus(text, cls) {
+    statusEl.className = 'status ' + (cls || '');
+    statusEl.textContent = text;
+  }
+  function log(msg) {
+    var line = new Date().toLocaleTimeString() + '  ' + msg;
+    logEl.textContent = (logEl.textContent ? logEl.textContent + '\n' : '') + line;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function code6() {
+    var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)];
+    return s;
+  }
+  function roomId(code) { return 'salah-join-' + code.toLowerCase(); }
+  var ERRORS = {
+    'browser-incompatible': 'المتصفح ده مش بيدعم WebRTC.',
+    'network': 'مش قادر يوصل لسيرفر الاتصال. اتأكد من النت.',
+    'peer-unavailable': 'مفيش حد مستضيف بالكود ده. اتأكد من الكود أو استنى صاحبك يضغط استضف الأول.',
+    'unavailable-id': 'الكود ده مستخدم. جرّب تاني.',
+    'server-error': 'سيرفر الاتصال رفض. جرّب بعد شوية.',
+    'ssl-unavailable': 'الصفحة لازم تكون على https.',
+    'webrtc': 'المتصفح رفض الاتصال المباشر. غالباً شبكة الموبايل قافلة الاتصال المباشر - جرّب على واي فاي.'
+  };
+  function fail(type, msg) {
+    setStatus('فشل الاتصال: ' + (ERRORS[type] || (type + (msg ? ' - ' + msg : ''))), 'bad');
+    log('ERROR ' + type + ' ' + (msg || ''));
+  }
+  if (typeof Peer === 'undefined') {
+    setStatus('مكتبة الاتصال مش اتحملت. اتأكد من النت وجرّب تحديث الصفحة.', 'bad');
+    btnHost.disabled = btnJoin.disabled = true;
+    return;
+  }
+
+  function pingLoop() {
+    if (!conn || !conn.open) return;
+    var t = performance.now();
+    conn.send({ t: 'ping', at: t });
+  }
+  setInterval(pingLoop, 1500);
+
+  function wire(c, isHost) {
+    conn = c;
+    c.on('open', function () {
+      setStatus('متصل! الاتصال المباشر شغال بين الموبايلين.', 'ok');
+      log('data channel open (' + (isHost ? 'host' : 'join') + ')');
+      c.send({ t: 'hello', role: isHost ? 'host' : 'join' });
+    });
+    c.on('data', function (d) {
+      if (d && d.t === 'ping') { c.send({ t: 'pong', at: d.at }); return; }
+      if (d && d.t === 'pong') {
+        pings.push(Math.round(performance.now() - d.at));
+        if (pings.length > 4) pings.shift();
+        var avg = Math.round(pings.reduce(function (a, b) { return a + b; }, 0) / pings.length);
+        setStatus('متصل! الاتصال المباشر شغال. زمن الرحلة ' + avg + ' مللي ثانية.', 'ok');
+        return;
+      }
+      if (d && d.t === 'hello') { log('hello from ' + d.role); return; }
+      log('data ' + JSON.stringify(d).slice(0, 120));
+    });
+    c.on('close', function () { setStatus('الاتصال اتقطع.', 'bad'); log('closed'); });
+    c.on('error', function (e) { fail(e.type || 'webrtc', e.message); });
+  }
+
+  btnHost.onclick = function () {
+    var code = code6();
+    bigCode.textContent = code;
+    setStatus('بستنى حد ينضم بالكود ' + code + ' ...', 'wait');
+    peer = new Peer(roomId(code), { debug: 0 });
+    peer.on('open', function (id) { log('host ready ' + id); });
+    peer.on('connection', function (c) { log('incoming connection'); wire(c, true); });
+    peer.on('error', function (e) { fail(e.type, e.message); });
+    btnHost.disabled = true;
+  };
+
+  btnJoin.onclick = function () {
+    var code = (codeInput.value || '').trim().toUpperCase();
+    if (code.length !== 6) { setStatus('اكتب الكود السداسي اللي على الموبايل التاني.', 'bad'); return; }
+    setStatus('بجرّب أوصل لـ ' + code + ' ...', 'wait');
+    peer = new Peer(null, { debug: 0 });
+    peer.on('open', function () {
+      log('join ready');
+      var c = peer.connect(roomId(code), { reliable: true });
+      wire(c, false);
+    });
+    peer.on('error', function (e) { fail(e.type, e.message); });
+    btnJoin.disabled = true;
+  };
+
+  if (new URLSearchParams(location.search).has('host')) btnHost.click();
+})();
+</script>
+</body>
+</html>

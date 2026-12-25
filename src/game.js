@@ -4,6 +4,9 @@
 // ---------------------------------------------------------------
 import { RNG, fbm, clamp, dist, dist2, TILE_W, TILE_H } from './util.js';
 
+
+// the knight is withheld until it has a sprite sheet
+export const TRAINABLE = ['spearman', 'archer'];
 export const T = { GRASS: 0, DIRT: 1, SAND: 2, WATER: 3, TREE: 4, ROCK: 5, BUSH: 6 };
 const BLOCK_TERRAIN = { 3: 1, 4: 1, 5: 1 };
 
@@ -577,6 +580,7 @@ export class Game {
   }
 
   trainUnit(b, type) {
+    if (!TRAINABLE.includes(type)) return { ok: false, why: 'الوحدة دي مش متاحة دلوقتي' };
     const def = UNITS[type];
     const s = this.sides[b.side];
     if (!b.done || b.type !== 'barracks') return { ok: false, why: 'الثكنة لسه بتتبني' };
