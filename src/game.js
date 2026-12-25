@@ -17,10 +17,14 @@ export const BUILDINGS = {
   woodcutter: { name: 'الحطاب', size: 2, hp: 260, cost: { wood: 10 }, cat: 'eco', jobs: 1, jobKind: 'tree', build: 7, desc: 'بيقطع الشجر ويجيب خشب' },
   quarry:     { name: 'المحجر', size: 2, hp: 300, cost: { wood: 20 }, cat: 'eco', jobs: 1, jobKind: 'rock', build: 9, desc: 'بيستخرج الحجر من الصخر' },
   market:     { name: 'السوق', size: 2, hp: 360, cost: { wood: 25 }, cat: 'eco', gold: 0.45, build: 10, desc: 'بيجيب ذهب أكتر من البيوت' },
+  storage:    { name: 'المخزن', size: 2, hp: 380, cost: { wood: 20, stone: 10 }, cat: 'eco', pop: 4, gold: 0.06, build: 9, desc: 'بيوسّع السكان ويحفظ الغلال' },
+  mill:       { name: 'الطاحونة', fem: true, size: 2, hp: 300, cost: { wood: 18, stone: 8 }, cat: 'eco', food: 0.16, build: 8, desc: 'بتطحن الغلال وتزوّد الأكل لوحده' },
   barracks:   { name: 'الثكنة', fem: true, size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'بتدرّب الجنود' },
-  tower:      { name: 'البرج', size: 2, hp: 550, cost: { wood: 10, stone: 25 }, cat: 'mil', range: 6.6, dmg: 7, rate: 1.3, build: 10, desc: 'بيرمي سهام على الأعداء' },
-  wall:       { name: 'السور', size: 1, hp: 500, cost: { stone: 6 }, cat: 'mil', build: 2.5, desc: 'بيسد الطريق على العدو' },
-  gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'mil', build: 6, desc: 'سور بيعدي منه جيشك' }
+  blacksmith: { name: 'الحداد', size: 2, hp: 420, cost: { wood: 20, stone: 15 }, cat: 'mil', forge: 0.15, build: 11, desc: 'بيحدّد السلاح: جيشك بيضرب أقوى ١٥٪' },
+  drill:      { name: 'ميدان التدريب', size: 3, hp: 380, cost: { wood: 22, stone: 10 }, cat: 'mil', drill: 0.2, build: 10, desc: 'التدريب بيخلص أسرع ٢٠٪' },
+  tower:      { name: 'البرج', size: 2, hp: 550, cost: { wood: 10, stone: 25 }, cat: 'def', range: 6.6, dmg: 7, rate: 1.3, build: 10, desc: 'بيرمي سهام على الأعداء' },
+  wall:       { name: 'السور', size: 1, hp: 500, cost: { stone: 6 }, cat: 'def', build: 2.5, desc: 'بيسد الطريق على العدو' },
+  gate:       { name: 'البوابة', fem: true, size: 2, hp: 700, cost: { wood: 10, stone: 20 }, cat: 'def', build: 6, desc: 'سور بيعدي منه جيشك' }
 };
 
 export const UNITS = {
@@ -336,8 +340,13 @@ export class Game {
     if (!this.footprintFree(type, gx, gy)) return { ok: false, why: 'المكان مش فاضي' };
     if (!this.canAfford(side, def.cost)) return { ok: false, why: 'الموارد مش كفاية' };
     this.pay(side, def.cost);
-    const b = this.addBuilding(type, gx, gy, side, false);
+    // buildings go up the instant they are placed: cost paid, nothing to wait for
+    const b = this.addBuilding(type, gx, gy, side, true);
+    b.progress = 1;
+    this.recalcPop();
+    this.rebuildBlocked();
     this.emit('placed', { building: b });
+    this.emit('built', { building: b });
     return { ok: true, building: b };
   }
 
@@ -537,23 +546,6 @@ export class Game {
       best.state = 'job';
       b.workers.push(best);
     }
-    // builders
-    for (const b of this.buildings) {
-      if (b.done) continue;
-      const builders = this.units.filter(u => u.buildTarget === b && !u.dead);
-      if (builders.length >= 2) continue;
-      const idle = this.idlePeasants(b.side);
-      if (!idle.length) continue;
-      let best = null, bd = Infinity;
-      for (const p of idle) {
-        const d = dist2(p.x, p.y, b.gx + b.size / 2, b.gy + b.size / 2);
-        if (d < bd) { bd = d; best = p; }
-      }
-      if (!best) continue;
-      best.buildTarget = b;
-      best.state = 'build';
-      best.path = null;
-    }
   }
 
   // ---------------- orders ----------------
@@ -588,7 +580,8 @@ export class Game {
     if (this.popUsed(b.side) >= s.popCap) return { ok: false, why: 'محتاج بيوت أكتر للسكان' };
     if (!this.canAfford(b.side, def.cost)) return { ok: false, why: 'الموارد مش كفاية' };
     this.pay(b.side, def.cost);
-    b.queue.push({ type, t: def.time, total: def.time });
+    const t = def.time * (1 - (s.drill || 0));
+    b.queue.push({ type, t, total: t });
     return { ok: true };
   }
 
@@ -602,10 +595,20 @@ export class Game {
     this.assignJobs();
 
     for (const s of this.sides) {
-      // passive gold from houses/markets
-      let g = 0;
-      for (const b of this.buildings) if (b.side === s.id && b.done && BUILDINGS[b.type].gold) g += BUILDINGS[b.type].gold;
+      // passive gold from houses/markets, and a forge when a blacksmith stands
+      let g = 0, forge = 0, food = 0, drill = 0;
+      for (const b of this.buildings) {
+        if (b.side !== s.id || !b.done) continue;
+        const d = BUILDINGS[b.type];
+        if (d.gold) g += d.gold;
+        if (d.forge) forge += d.forge;
+        if (d.food) food += d.food;
+        if (d.drill) drill += d.drill;
+      }
       s.res.gold += g * dt;
+      s.res.food += food * dt;
+      s.forge = Math.min(0.45, forge);
+      s.drill = Math.min(0.4, drill);
     }
 
     this.updateBuildings(dt);
@@ -622,23 +625,6 @@ export class Game {
       const b = this.buildings[i];
       const def = BUILDINGS[b.type];
       b.hitFlash = Math.max(0, b.hitFlash - dt * 3);
-      if (!b.done) {
-        const builders = this.units.filter(u => u.buildTarget === b && !u.dead && u.state === 'buildwork');
-        if (builders.length) {
-          const rate = (1 / (def.build || 8)) * (0.75 + 0.35 * (builders.length - 1));
-          b.progress = Math.min(1, b.progress + rate * dt);
-          if (Math.random() < dt * 3) {
-            this.addParticle('dust', b.gx + Math.random() * b.size, b.gy + Math.random() * b.size, { life: 0.7, vy: -0.4 });
-          }
-          if (b.progress >= 1) {
-            b.done = true;
-            this.recalcPop();
-            this.emit('built', { building: b });
-            for (const u of builders) { u.buildTarget = null; u.state = 'idle'; u.path = null; }
-          }
-        }
-        continue;
-      }
       // towers shoot
       if (def.range) {
         b.cd -= dt;
@@ -904,6 +890,8 @@ export class Game {
 
   damage(target, dmg, fromSide) {
     if (!target || target.hp <= 0) return;
+    const fs = this.sides[fromSide];
+    if (fs && fs.forge) dmg = dmg * (1 + fs.forge);
     target.hp -= dmg;
     target.hitFlash = 1;
     if (target.x !== undefined) {

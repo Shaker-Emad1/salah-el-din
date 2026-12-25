@@ -17,11 +17,138 @@ const SVG_MIL = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="tr
   <path d="M20 3l-4.5 1.6L5 15.1l3.9 3.9L19.4 8.5 21 4z" fill="currentColor" opacity=".72"/>
   <path d="M3 21l4-1.2-2.8-2.8z" fill="currentColor" opacity=".85"/>
   <path d="M21 21l-4-1.2 2.8-2.8z" fill="currentColor" opacity=".85"/></svg>`;
+const SVG_DEF = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M12 2l8 3v6.5C20 17 16.4 20.6 12 22c-4.4-1.4-8-5-8-10.5V5z" fill="currentColor" opacity=".9"/>
+  <path d="M12 5.2l5 1.9v4.4c0 3.7-2.2 6.2-5 7.3-2.8-1.1-5-3.6-5-7.3V7.1z" fill="#2a1d10" opacity=".55"/>
+  <path d="M12 7v9" stroke="currentColor" stroke-width="1.5" opacity=".85"/></svg>`;
+// Vector stand-in icons for the buildings that have no sprite art yet. Drawn,
+// not emoji, so they stay crisp and sit in the gold-on-wood palette.
+const GOLD = '#e0b862', GOLD_D = '#a87c1e', STONE = '#c9c2b4', STONE_D = '#8d8478', WOOD = '#7a4f27';
+function stoneRect(ctx, x, y, w, h) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, STONE); g.addColorStop(1, STONE_D);
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(40,28,14,.75)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+}
+const GLYPHS = {
+  storage(ctx) {
+    const g = ctx.createLinearGradient(-40, -10, 40, 20);
+    g.addColorStop(0, '#b07a3c'); g.addColorStop(.5, '#8a5a2a'); g.addColorStop(1, '#5c3a18');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-6, -26); ctx.quadraticCurveTo(-30, 0, -6, 26);
+    ctx.lineTo(6, 26); ctx.quadraticCurveTo(30, 0, 6, -26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,24,10,.8)'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.strokeStyle = GOLD_D; ctx.lineWidth = 3;
+    [-14, 0, 14].forEach(function (y) { ctx.beginPath(); ctx.moveTo(-19, y); ctx.lineTo(19, y); ctx.stroke(); });
+    ctx.fillStyle = '#d8c49a';
+    [[-34, 18], [34, 18]].forEach(function (p) {
+      ctx.beginPath(); ctx.ellipse(p[0], p[1], 15, 12, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,40,18,.7)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p[0] - 5, p[1] - 11); ctx.lineTo(p[0], p[1] - 16); ctx.lineTo(p[0] + 5, p[1] - 11); ctx.stroke();
+    });
+  },
+  blacksmith(ctx) {
+    ctx.fillStyle = '#3b2a18';
+    ctx.beginPath(); ctx.ellipse(0, 26, 34, 8, 0, 0, 6.3); ctx.fill();
+    const g = ctx.createLinearGradient(0, -12, 0, 24);
+    g.addColorStop(0, '#6f737a'); g.addColorStop(1, '#33383d');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-30, -6); ctx.lineTo(20, -6); ctx.lineTo(30, -2); ctx.lineTo(22, 4);
+    ctx.lineTo(10, 6); ctx.lineTo(8, 14); ctx.lineTo(18, 22); ctx.lineTo(-14, 22);
+    ctx.lineTo(-4, 14); ctx.lineTo(-6, 6); ctx.lineTo(-30, 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(18, -30); ctx.lineTo(34, -6); ctx.stroke();
+    ctx.fillStyle = '#8b9099'; ctx.fillRect(6, -40, 26, 15);
+    ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.lineWidth = 2; ctx.strokeRect(6, -40, 26, 15);
+    ctx.fillStyle = '#f0a53c';
+    [[-24, -22], [-14, -30], [2, -34]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 2.6, 0, 6.3); ctx.fill(); });
+  },
+  quarry(ctx) {
+    stoneRect(ctx, -34, 4, 30, 24); stoneRect(ctx, 2, 8, 26, 20); stoneRect(ctx, -14, -6, 24, 18);
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-2, 34); ctx.lineTo(22, -28); ctx.stroke();
+    ctx.strokeStyle = '#b9bec6'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(4, -30); ctx.quadraticCurveTo(24, -40, 42, -22); ctx.stroke();
+  },
+  market(ctx) {
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(0, 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-32, -24); ctx.lineTo(32, -24); ctx.stroke();
+    [-32, 32].forEach(function (x) {
+      ctx.beginPath(); ctx.moveTo(x, -24); ctx.lineTo(x - 10, 2); ctx.lineTo(x + 10, 2); ctx.closePath();
+      ctx.fillStyle = 'rgba(224,184,98,.35)'; ctx.fill(); ctx.stroke();
+    });
+    ctx.fillStyle = GOLD_D; ctx.fillRect(-16, 30, 32, 6);
+  },
+  tower(ctx) {
+    stoneRect(ctx, -20, -20, 40, 48);
+    [-20, -6, 8, 22].forEach(function (x) { stoneRect(ctx, x, -32, 12, 12); });
+    ctx.fillStyle = 'rgba(20,14,8,.75)'; ctx.fillRect(-7, 4, 14, 24);
+    ctx.fillStyle = GOLD_D; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(6, -32); ctx.lineTo(-6, -32); ctx.closePath(); ctx.fill();
+  },
+  mill(ctx) {
+    // a windmill: stone tower, four sails
+    stoneRect(ctx, -14, -18, 28, 44);
+    ctx.fillStyle = 'rgba(20,14,8,.8)'; ctx.fillRect(-6, 8, 12, 18);
+    ctx.save();
+    ctx.translate(0, -20);
+    ctx.rotate(Math.PI / 8);
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      ctx.save(); ctx.rotate(i * Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -34); ctx.stroke();
+      ctx.fillStyle = 'rgba(232,207,158,.9)';
+      ctx.fillRect(-1, -34, 13, 20);
+      ctx.strokeStyle = 'rgba(40,24,10,.8)'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(-1, -34, 13, 20);
+      ctx.strokeStyle = WOOD; ctx.lineWidth = 5;
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.fillStyle = GOLD_D; ctx.beginPath(); ctx.arc(0, -20, 4, 0, 6.3); ctx.fill();
+  },
+  drill(ctx) {
+    // crossed spears over a target
+    ctx.fillStyle = '#d8c49a';
+    ctx.beginPath(); ctx.arc(0, 2, 26, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,40,18,.8)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = '#c2543f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 2, 18, 0, 6.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 2, 9, 0, 6.3); ctx.stroke();
+    ctx.strokeStyle = '#c2543f'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 20); ctx.moveTo(-16, 2); ctx.lineTo(16, 2); ctx.stroke();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-34, 34); ctx.lineTo(-12, 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(34, 34); ctx.lineTo(12, 6); ctx.stroke();
+    ctx.fillStyle = '#b9bec6';
+    [[-34, 34], [34, 34]].forEach(function (p) {
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 4, p[1] - 9); ctx.lineTo(p[0] - 4, p[1] - 9); ctx.closePath(); ctx.fill();
+    });
+  },
+  woodcutter(ctx) {
+    const g = ctx.createLinearGradient(-30, 0, 30, 20);
+    g.addColorStop(0, '#a8763c'); g.addColorStop(1, '#5c3a18');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, 20, 32, 14, 0, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,24,10,.8)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 20, 16, 7, 0, 0, 6.3); ctx.stroke();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(4, 16); ctx.lineTo(22, -30); ctx.stroke();
+    ctx.fillStyle = '#b9bec6';
+    ctx.beginPath(); ctx.moveTo(10, -26); ctx.quadraticCurveTo(34, -34, 34, -12);
+    ctx.quadraticCurveTo(24, -14, 14, -14); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+};
+
 const TABS = [
   { id: 'eco', label: 'اقتصاد', icon: SVG_ECO },
-  { id: 'mil', label: 'جيش', icon: SVG_MIL }
+  { id: 'mil', label: 'عسكري', icon: SVG_MIL },
+  { id: 'def', label: 'دفاعي', icon: SVG_DEF }
 ];
-const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', barracks: '6', tower: '7', wall: '8', gate: '9' };
+const HOTKEYS = { house: '1', farm: '2', woodcutter: '3', quarry: '4', market: '5', storage: '6', mill: '7', barracks: '1', blacksmith: '2', drill: '3', tower: '1', wall: '2', gate: '3' };
 
 export class UI {
   constructor(game, renderer) {
@@ -78,7 +205,7 @@ export class UI {
       const card = document.createElement('div');
       card.className = 'bcard';
       const cv = document.createElement('canvas');
-      cv.width = 128; cv.height = 88;
+      cv.width = 168; cv.height = 124;
       card.appendChild(cv);
       const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = def.name; card.appendChild(nm);
       const cost = document.createElement('div'); cost.className = 'cost'; card.appendChild(cost);
@@ -104,15 +231,14 @@ export class UI {
       ctx.drawImage(art.img, (cv.width - dw) / 2, cv.height - dh - 1, dw, dh);
       return;
     }
-    // no art for this building yet: a readable glyph, never a grey placeholder shape
-    const glyph = { quarry: '⛏️', market: '⚖️', tower: '🗼', woodcutter: '🪓' }[type];
-    if (glyph) {
+    // no art for this building yet: a drawn icon, not an emoji and not a grey box
+    if (GLYPHS[type]) {
       ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '36px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-      ctx.fillStyle = 'rgba(224,184,98,.95)';
-      ctx.fillText(glyph, cv.width / 2, cv.height * 0.45);
+      ctx.translate(cv.width / 2, cv.height / 2);
+      const k = Math.min(cv.width, cv.height) / 100;
+      ctx.scale(k, k);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      GLYPHS[type](ctx);
       ctx.restore();
       return;
     }
@@ -193,7 +319,6 @@ export class UI {
       let html = `<h3><canvas class="selico" width="96" height="66" style="width:48px;height:33px;vertical-align:middle"></canvas>${def.name}${mine ? '' : ' <span style="color:#e06a5a;font-size:11px">عدو</span>'}</h3>`;
       html += `<div class="hpbar ${mine ? '' : 'enemy'}"><i style="width:${clamp(b.hp / b.maxHp * 100, 0, 100)}%"></i></div>`;
       html += `<div class="row"><span>${def.desc || ''}</span></div>`;
-      if (!b.done) html += `<div class="row"><span>البناء خلص</span><b>${Math.round(b.progress * 100)}%</b></div>`;
       if (def.jobs) html += `<div class="row"><span>العمال</span><b>${b.workers.length}/${def.jobs}</b></div>`;
       if (mine && b.type === 'barracks' && b.done) {
         html += `<div class="acts">`;
