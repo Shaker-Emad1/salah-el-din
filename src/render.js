@@ -580,6 +580,28 @@ export class Renderer {
       ctx.restore();
     }
 
+    // warm sun from one side plus a soft vignette: screen space, so the light
+    // stays put while the camera pans
+    {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const CW = this.canvas.width, CH = this.canvas.height;
+      if (!this._sun || this._sunW !== CW || this._sunH !== CH) {
+        const g = ctx.createLinearGradient(CW, 0, CW * 0.2, CH);
+        g.addColorStop(0, 'rgba(255,216,148,.15)');
+        g.addColorStop(.45, 'rgba(255,196,120,.05)');
+        g.addColorStop(1, 'rgba(56,28,8,.12)');
+        const v = ctx.createRadialGradient(CW / 2, CH * 0.44, Math.min(CW, CH) * 0.30, CW / 2, CH * 0.44, Math.max(CW, CH) * 0.74);
+        v.addColorStop(0, 'rgba(0,0,0,0)');
+        v.addColorStop(1, 'rgba(10,6,2,.36)');
+        this._sun = g; this._vig = v; this._sunW = CW; this._sunH = CH;
+      }
+      ctx.fillStyle = this._sun; ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = this._vig; ctx.fillRect(0, 0, CW, CH);
+      ctx.setTransform(z, 0, 0, z,
+        this.canvas.width / 2 - this.cam.x * z,
+        this.canvas.height / 2 - this.cam.y * z);
+    }
+
     // smoke from houses
     for (const b of game.buildings) {
       if (!b.done) continue;
@@ -633,13 +655,27 @@ export class Renderer {
         mctx.fillRect(x * s, y * s, Math.ceil(s), Math.ceil(s));
       }
     }
+    // buildings: a thin outline in the kingdom colour, never a filled block,
+    // so the terrain underneath still reads as a map
     for (const b of game.buildings) {
-      mctx.fillStyle = (game.sides[b.side] || game.sides[0]).col;
-      mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
+      const col = (game.sides[b.side] || game.sides[0]).col;
+      if (b.type === 'keep') {
+        mctx.fillStyle = 'rgba(0,0,0,.45)';
+        mctx.fillRect(b.gx * s - 1, b.gy * s - 1, b.size * s + 2, b.size * s + 2);
+        mctx.fillStyle = col;
+        mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
+        mctx.strokeStyle = 'rgba(255,244,214,.9)'; mctx.lineWidth = 1.4;
+        mctx.strokeRect(b.gx * s - 1.5, b.gy * s - 1.5, b.size * s + 3, b.size * s + 3);
+      } else {
+        mctx.strokeStyle = col; mctx.lineWidth = 1;
+        mctx.strokeRect(b.gx * s + .5, b.gy * s + .5, b.size * s - 1, b.size * s - 1);
+      }
     }
+    // only the player's own men, as small pale dots
+    mctx.fillStyle = 'rgba(255,255,240,.85)';
     for (const u of game.units) {
-      mctx.fillStyle = u.side === this.game.mySide ? '#f2ffe0' : '#ffd9d2';
-      mctx.fillRect(u.x * s - 1, u.y * s - 1, 2, 2);
+      if (u.side !== this.game.mySide || u.dead) continue;
+      mctx.fillRect(u.x * s - .8, u.y * s - .8, 1.6, 1.6);
     }
     // viewport
     const z = this.cam.zoom;
