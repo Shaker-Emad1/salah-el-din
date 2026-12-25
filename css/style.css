@@ -391,7 +391,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 #buildtray{
   position:absolute;z-index:21;
   bottom:calc(66px + env(safe-area-inset-bottom));
-  left:118px;right:118px;
+  left:134px;right:134px;
   transition:opacity .16s ease,transform .16s ease;
 }
 #buildtray.gone{opacity:0;transform:translateY(8px);pointer-events:none}

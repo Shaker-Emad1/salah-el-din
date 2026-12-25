@@ -286,42 +286,6 @@ export class Game {
     for (let i = 0; i < 3; i++) add('child', 44 + rng.range(-2, 2), 10 + rng.range(-2, 2), 3);
     for (let i = 0; i < 4; i++) add('chicken', 43 + rng.range(-3, 3), 11 + rng.range(-3, 3), 2.2);
     add('fire', 43.4, 10.6, 0);
-
-    // the rest of the map: bedouin camps, goat herds, ruins and flocks, so no
-    // stretch of sand reads as empty at any zoom
-    const dry = () => {
-      for (let k = 0; k < 60; k++) {
-        const x = Math.floor(rng.range(2, this.w - 3)), y = Math.floor(rng.range(2, this.h - 3));
-        const t = this.terrain[this.idx(x, y)];
-        if (t === T.WATER || t === T.ROCK || t === T.TREE) continue;
-        if (this.bases.some(([bx, by]) => Math.abs(bx - x) < 6 && Math.abs(by - y) < 6)) continue;
-        return { x, y };
-      }
-      return null;
-    };
-    for (let i = 0; i < 7; i++) {           // bedouin camps
-      const c = dry(); if (!c) continue;
-      add('tent', c.x, c.y, 0);
-      add('tent', c.x + rng.range(1.4, 2.2), c.y + rng.range(-0.6, 0.6), 0);
-      add('fire', c.x + 1.1, c.y + 1.2, 0);
-      add('cart', c.x - 1.2, c.y + 1.4, 0);
-      for (let k = 0; k < 3; k++) add('goat', c.x + rng.range(-2.4, 3.4), c.y + rng.range(1, 3.2), 3.2);
-      for (let k = 0; k < 2; k++) add('chicken', c.x + rng.range(-1.4, 2.2), c.y + rng.range(1.2, 2.6), 1.8);
-    }
-    for (let i = 0; i < 5; i++) {           // goat herds on their own
-      const c = dry(); if (!c) continue;
-      for (let k = 0; k < 3 + Math.floor(rng.next() * 3); k++) add('goat', c.x + rng.range(-2, 2), c.y + rng.range(-2, 2), 4);
-    }
-    for (let i = 0; i < 12; i++) {          // old ruins
-      const c = dry(); if (!c) continue;
-      add('ruin', c.x, c.y, 0);
-      if (rng.next() > 0.5) add('ruin', c.x + rng.range(1.2, 2), c.y + rng.range(-0.8, 0.8), 0);
-    }
-    for (let i = 0; i < 6; i++) {           // lone travellers with a cart
-      const c = dry(); if (!c) continue;
-      add('cart', c.x, c.y, 5);
-      add('child', c.x + 0.8, c.y + 0.6, 3);
-    }
   }
 
   // ---------------- buildings ----------------
