@@ -114,44 +114,46 @@ export class Renderer {
         const p = isoToScreen(x + 0.5, y + 0.5);
         const v = game.variant[i];
         if (t === T.WATER) {
-          g.save(); diamondPath(p.x, p.y);
+          // inflate the diamond so a 1-3 tile channel reads as one surface, not puddles
+          g.save();
+          g.translate(p.x, p.y); g.scale(1.14, 1.14); g.translate(-p.x, -p.y);
+          diamondPath(p.x, p.y);
           g.fillStyle = '#3c6b70'; g.fill();
-          g.globalAlpha = 0.5; g.fillStyle = '#2b5358'; g.fill(); g.globalAlpha = 1;
+          g.globalAlpha = 0.45; g.fillStyle = '#2b5358'; g.fill(); g.globalAlpha = 1;
           g.restore();
+          // depth: darker towards the middle of the channel
+          let neighbours = 0;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (game.terrainAt(x + dx, y + dy) === T.WATER) neighbours++;
+          }
+          if (neighbours >= 3) {
+            g.save(); diamondPath(p.x, p.y);
+            g.globalAlpha = 0.35; g.fillStyle = '#22454b'; g.fill(); g.restore();
+          }
         } else if (t === T.ROCK) {
           g.save(); diamondPath(p.x, p.y);
           g.fillStyle = '#8f8878'; g.fill(); g.restore();
         }
-        // subtle per-tile tone variation
+        // tone variation: fine per-tile plus a large smooth field, both computed
+        // from world coordinates so no chunk edge can ever show
         const tint = (v - 0.5) * 0.05;
-        if (Math.abs(tint) > 0.004) {
+        const macro = fbm(x * 0.055, y * 0.055, 3, 3) - 0.5;
+        const amt = Math.abs(tint) + Math.abs(macro) * 0.30 + 0.01;
+        if (amt > 0.012) {
           g.save(); diamondPath(p.x, p.y);
-          g.globalAlpha = Math.abs(tint) + 0.01;
-          g.fillStyle = tint > 0 ? '#f0e2c0' : '#2a2418';
+          g.globalAlpha = Math.min(0.22, amt);
+          g.fillStyle = (tint + macro) > 0 ? '#f0dcb0' : '#4a3c22';
           g.fill(); g.restore();
         }
       }
     }
 
-    // ---- organic ground patches ----
     const blob = (px, py, r, col, alpha) => {
       const gr = g.createRadialGradient(px, py, r * 0.15, px, py, r);
       gr.addColorStop(0, col); gr.addColorStop(0.62, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.globalAlpha = alpha; g.fillStyle = gr;
       g.beginPath(); g.arc(px, py, r, 0, 6.3); g.fill(); g.globalAlpha = 1;
     };
-    for (let y = oy; y < oy + tiles; y++) {
-      for (let x = ox; x < ox + tiles; x++) {
-        if (!game.inBounds(x, y)) continue;
-        const i = game.idx(x, y);
-        const t = game.terrain[i];
-        const p = isoToScreen(x + 0.5, y + 0.5);
-        const v = game.variant[i];
-        if (t === T.GRASS) blob(p.x, p.y, 46 + v * 26, 'rgba(104,112,62,.30)', 0.13);
-        else if (t === T.DIRT) blob(p.x, p.y, 40 + v * 22, 'rgba(158,118,66,.5)', 0.26);
-        else if (t === T.SAND) blob(p.x, p.y, 42 + v * 22, 'rgba(222,204,158,.5)', 0.24);
-      }
-    }
     // shoreline
     for (let y = oy; y < oy + tiles; y++) {
       for (let x = ox; x < ox + tiles; x++) {
@@ -182,26 +184,6 @@ export class Renderer {
         }
       }
     }
-
-    // ---- macro variation, continuous across chunk borders ----
-    g.globalCompositeOperation = 'overlay';
-    const CELL = 7;
-    const bx0 = Math.floor(ox / CELL) - 3, bx1 = Math.floor((ox + tiles) / CELL) + 3;
-    const by0 = Math.floor(oy / CELL) - 3, by1 = Math.floor((oy + tiles) / CELL) + 3;
-    for (let by = by0; by <= by1; by++) {
-      for (let bx = bx0; bx <= bx1; bx++) {
-        const n1 = fbm(bx * 0.37 + 3, by * 0.41 + 7, 5, 3);
-        const n2 = fbm(bx * 0.23 + 11, by * 0.29 + 2, 9, 3);
-        const pc = isoToScreen((bx + 0.5) * CELL, (by + 0.5) * CELL);
-        const r = 140 + n1 * 160;
-        const grd = g.createRadialGradient(pc.x, pc.y, 0, pc.x, pc.y, r);
-        grd.addColorStop(0, n2 > 0.5 ? 'rgba(226,198,140,.26)' : 'rgba(96,78,44,.26)');
-        grd.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = grd;
-        g.beginPath(); g.arc(pc.x, pc.y, r, 0, 6.3); g.fill();
-      }
-    }
-    g.globalCompositeOperation = 'source-over';
 
     // the river simply ends at the map edge: an extended mouth read as a stray
     // teal parallelogram floating in the desert, so it is gone.
@@ -240,6 +222,15 @@ export class Renderer {
         if (dy + hpx < wy - 40 || dy > wy + vh + 40) continue;
         const entry = this.chunkCanvas(cx, cy, tv);
         ctx.drawImage(entry.canvas, dx, dy, entry.wpx, entry.hpx);
+        if (this.debug) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,0,0,.9)'; ctx.lineWidth = 2 / this.cam.zoom;
+          ctx.strokeRect(dx, dy, entry.wpx, entry.hpx);
+          ctx.fillStyle = 'rgba(255,0,0,.9)';
+          ctx.font = `${11 / this.cam.zoom}px sans-serif`;
+          ctx.fillText(`chunk ${cx},${cy}`, dx + 8, dy + 16);
+          ctx.restore();
+        }
       }
     }
   }

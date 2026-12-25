@@ -33,6 +33,7 @@ async function boot() {
   renderer = new Renderer(canvas, game);
   ui = new UI(game, renderer);
   window.__game = game; window.__ui = ui; window.__r = renderer;
+  if (location.search.includes('dbg')) renderer.debug = true;
   game.onEvent = (type, data) => {
     if (type === 'built' && data.building.side === 0) { const d = BUILDINGS[data.building.type]; ui.toast(d.name + (d.fem ? ' جاهزة' : ' جاهز'), 'good'); }
     if (type === 'trained' && data.unit.side === 0) ui.toast(UNITS[data.unit.type].name + ' جاهز', 'good');

@@ -102,26 +102,29 @@ export class Game {
         this.terrain[i] = Math.abs(k) >= wdt ? T.SAND : T.WATER;
       }
     }
-    // drop stray water tiles that touch nothing: they read as errors on the sand
-    const wet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && this.terrain[y * W + x] === T.WATER;
-    const strays = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (!wet(x, y)) continue;
-      let n = 0;
-      if (wet(x + 1, y)) n++; if (wet(x - 1, y)) n++;
-      if (wet(x, y + 1)) n++; if (wet(x, y - 1)) n++;
-      // diagonals count too: a tile hanging off the river corner still reads as a stray
-      let d = 0;
-      if (wet(x + 1, y + 1)) d++; if (wet(x + 1, y - 1)) d++;
-      if (wet(x - 1, y + 1)) d++; if (wet(x - 1, y - 1)) d++;
-      if (n < 2 && d < 3) strays.push(y * W + x);
+    // stitch the river: every row must overlap the row above it, otherwise the
+    // channel breaks into separate ponds when it wanders sideways
+    {
+      let prev = null;
+      for (let y = 0; y < H; y++) {
+        let lo = -1, hi = -1;
+        for (let x = 0; x < W; x++) {
+          if (this.terrain[y * W + x] === T.WATER) { if (lo < 0) lo = x; hi = x; }
+        }
+        if (lo < 0) { prev = null; continue; }
+        if (prev) {
+          if (lo > prev.hi) for (let x = prev.hi; x <= lo; x++) this.terrain[y * W + x] = T.WATER;
+          else if (hi < prev.lo) for (let x = hi; x <= prev.lo; x++) this.terrain[y * W + x] = T.WATER;
+        }
+        prev = { lo, hi };
+      }
     }
-    for (const i of strays) this.terrain[i] = T.SAND;
 
+    // drop stray water tiles that touch nothing: they read as errors on the sand
     // fords: guaranteed crossings so armies can reach the other side
     for (const frac of [0.3, 0.62, 0.86]) {
       const fy = Math.floor(H * frac);
-      for (let y = fy - 1; y <= fy + 1; y++) {
+      for (let y = fy; y <= fy; y++) {
         for (let x = 0; x < W; x++) {
           const i = y * W + x;
           if (this.terrain[i] === T.WATER) this.terrain[i] = T.SAND;
@@ -143,6 +146,31 @@ export class Game {
       }
     };
     clearBase(9, 45, 9); clearBase(45, 9, 9);
+
+    // flood fill the water: any pond smaller than a real channel becomes sand,
+    // so no single teal tile ever floats alone in the desert
+    {
+      const seen = new Uint8Array(W * H);
+      for (let y0 = 0; y0 < H; y0++) for (let x0 = 0; x0 < W; x0++) {
+        const i0 = y0 * W + x0;
+        if (seen[i0] || this.terrain[i0] !== T.WATER) continue;
+        const stack = [i0], region = [];
+        seen[i0] = 1;
+        while (stack.length) {
+          const i = stack.pop(); region.push(i);
+          const x = i % W, y = (i - x) / W;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const ni = ny * W + nx;
+            if (seen[ni] || this.terrain[ni] !== T.WATER) continue;
+            seen[ni] = 1; stack.push(ni);
+          }
+        }
+        if (region.length < 12) for (const i of region) this.terrain[i] = T.SAND;
+      }
+    }
+
 
     // tree clumps, rocks, bushes
     const put = (type, count, clumps, spread, amt) => {
