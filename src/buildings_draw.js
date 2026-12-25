@@ -7,7 +7,7 @@ import { diamond, poly } from './sprites.js';
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const HEIGHTS = { keep: 52, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28 };
+const HEIGHTS = { keep: 52, house: 20, farm: 12, woodcutter: 18, quarry: 14, market: 20, barracks: 28, tower: 46, wall: 24, gate: 28, mill: 30, storage: 18, ironmine: 14, pitchworks: 12, blacksmith: 20 };
 
 function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
@@ -347,6 +347,269 @@ export function drawBuilding(ctx, b, time, opt = {}) {
         ctx.fillStyle = '#9c4a3a';
         ctx.beginPath(); ctx.arc(ax + 4, ay + 6, 3, 0, 6.3); ctx.fill();
       }
+      break;
+    }
+    case 'mill': {
+      // squat tower, a steep thatch cone and four sails turning in the wind
+      isoBox(ctx, cx, cy, s * 0.58, s * 0.58, H, { left: '#b8a684', right: '#d3c1a0', top: '#ddcbab', rows: 7, tileW: 12 });
+      const gw = (s * 0.58 * 2) * HW * 1.16, gh = (s * 0.58 * 2) * HH * 1.16;
+      ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - gw / 2, cy - H * 0.62); ctx.lineTo(cx, cy - H * 0.62 + gh / 2);
+      ctx.lineTo(cx + gw / 2, cy - H * 0.62); ctx.stroke();
+      const apexY = cy - H - 22;
+      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H + gh / 2 * 0.92], [cx, apexY]], '#9c7844');
+      poly(ctx, [[cx, cy - H + gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#7d5c31');
+      poly(ctx, [[cx - gw / 2 * 0.92, cy - H], [cx, cy - H - gh / 2 * 0.92], [cx, apexY]], '#a8834c');
+      poly(ctx, [[cx, cy - H - gh / 2 * 0.92], [cx + gw / 2 * 0.92, cy - H], [cx, apexY]], '#8f6c3a');
+      ctx.strokeStyle = 'rgba(58,38,16,.32)'; ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const t2 = i / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - gw / 2 * 0.92 * (1 - t2), cy - H - (apexY - (cy - H)) * t2);
+        ctx.lineTo(cx + gw / 2 * 0.92 * (1 - t2), cy - H - (apexY - (cy - H)) * t2);
+        ctx.stroke();
+      }
+      const hx = cx, hy = cy - H - 4;
+      const a0 = time * 0.9;
+      for (let k = 0; k < 4; k++) {
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(a0 + k * Math.PI / 2);
+        ctx.fillStyle = '#6b4a28';
+        ctx.fillRect(0, -2, 36, 4);
+        ctx.fillStyle = 'rgba(236,224,198,.92)';
+        ctx.fillRect(7, -10, 26, 7.5);
+        ctx.strokeStyle = 'rgba(90,70,40,.65)'; ctx.lineWidth = 0.9;
+        ctx.strokeRect(7, -10, 26, 7.5);
+        for (let i = 1; i < 5; i++) {
+          ctx.beginPath(); ctx.moveTo(7 + i * 5.2, -10); ctx.lineTo(7 + i * 5.2, -2.5); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle = '#4a3320';
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#8a6a44';
+      ctx.beginPath(); ctx.arc(hx, hy, 2, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#3b2a18';
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, cy + 1); ctx.lineTo(cx - 5, cy - 9);
+      ctx.quadraticCurveTo(cx, cy - 14, cx + 5, cy - 9);
+      ctx.lineTo(cx + 5, cy + 1); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.4; ctx.stroke();
+      break;
+    }
+    case 'storage': {
+      // low storehouse: parapet round the roof, crates stacked on it, grain outside
+      isoBox(ctx, cx, cy, s * 0.78, s * 0.78, H, { left: '#ab9573', right: '#c6b28d', top: '#cdb994', rows: 4, tileW: 14 });
+      // parapet: a raised rim round the flat roof
+      const pw = s * 0.78, ph = 3.2;
+      ctx.save();
+      diamond(ctx, cx, cy - H - ph, pw * 0.97, pw * 0.97);
+      ctx.fillStyle = '#b9a47f'; ctx.fill();
+      diamond(ctx, cx, cy - H, pw * 0.70, pw * 0.70);
+      ctx.fillStyle = '#a8946f'; ctx.fill();
+      ctx.restore();
+      // merlons on the two front edges
+      ctx.fillStyle = '#d6c4a0';
+      for (let i = -2; i <= 2; i++) {
+        const mx = cx + i * (pw * HW * 0.30), my = cy - H - ph + Math.abs(i) * (pw * HH * 0.30);
+        ctx.fillRect(mx - 2.4, my - 4.4, 4.8, 5);
+      }
+      // crates and a sack on the roof
+      const crate = (x, y, w2) => {
+        ctx.fillStyle = '#a8834c'; ctx.fillRect(x, y - w2, w2, w2);
+        ctx.strokeStyle = 'rgba(56,38,18,.7)'; ctx.lineWidth = 1; ctx.strokeRect(x, y - w2, w2, w2);
+        ctx.strokeStyle = 'rgba(255,236,196,.35)';
+        ctx.beginPath(); ctx.moveTo(x, y - w2 * 0.55); ctx.lineTo(x + w2, y - w2 * 0.55); ctx.stroke();
+      };
+      crate(cx - 14, cy - H - 4, 9);
+      crate(cx - 4, cy - H - 2, 7);
+      ctx.fillStyle = '#d2b487';
+      ctx.beginPath(); ctx.ellipse(cx + 11, cy - H - 2, 6, 4.6, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,68,38,.6)'; ctx.lineWidth = 1; ctx.stroke();
+      // door with iron bands and a timber awning
+      ctx.fillStyle = '#3b2a18'; ctx.fillRect(cx - 7, cy - 13, 14, 13);
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 13); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.strokeStyle = '#6b6f76'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy - 9); ctx.lineTo(cx + 7, cy - 9);
+      ctx.moveTo(cx - 7, cy - 4); ctx.lineTo(cx + 7, cy - 4); ctx.stroke();
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy + 2); ctx.lineTo(cx - 12, cy - 16);
+      ctx.moveTo(cx + 12, cy + 2); ctx.lineTo(cx + 12, cy - 16); ctx.stroke();
+      poly(ctx, [[cx - 15, cy - 15], [cx + 15, cy - 15], [cx + 13, cy - 21], [cx - 13, cy - 21]], '#9c7844');
+      ctx.strokeStyle = 'rgba(255,236,196,.3)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - 15, cy - 15); ctx.lineTo(cx + 15, cy - 15); ctx.stroke();
+      // sacks of grain against the wall
+      const sack = (x, y, r) => {
+        ctx.fillStyle = '#cbb08a';
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.84, 0, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = 'rgba(88,66,36,.65)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,246,214,.4)';
+        ctx.beginPath(); ctx.ellipse(x - r * 0.32, y - r * 0.35, r * 0.45, r * 0.3, 0, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x - r * 0.24, y - r * 0.82); ctx.lineTo(x + r * 0.24, y - r * 0.82); ctx.stroke();
+      };
+      sack(cx + 16, cy + 4, 6.4); sack(cx + 25, cy + 7, 5); sack(cx - 19, cy + 5, 5.8);
+      // a barrel
+      ctx.fillStyle = '#8a6a44';
+      ctx.beginPath(); ctx.ellipse(cx - 26, cy - 7, 4.6, 5.8, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(50,34,18,.6)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 30.5, cy - 8.6); ctx.lineTo(cx - 21.5, cy - 8.6);
+      ctx.moveTo(cx - 30.5, cy - 5.2); ctx.lineTo(cx - 21.5, cy - 5.2); ctx.stroke();
+      break;
+    }
+    case 'ironmine': {
+      // a mound of the same rock the map is made of, with a timbered adit
+      // warm sandstone rubble, the same stone the map's own rocks are cut from
+      const rubble = (x, y, sc) => {
+        ctx.save(); ctx.translate(x, y);
+        ctx.beginPath(); ctx.ellipse(2 * sc, 1 * sc, 12 * sc, 6 * sc, 0, 0, 6.3);
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fill();
+        const faces = [
+          { p: [[-11 * sc, 0], [-3 * sc, -9 * sc], [4 * sc, -7 * sc], [2 * sc, 1 * sc]], c: '#b38f5a' },
+          { p: [[2 * sc, 1 * sc], [4 * sc, -7 * sc], [12 * sc, -3 * sc], [9 * sc, 3 * sc]], c: '#8f6c3a' },
+          { p: [[-3 * sc, -9 * sc], [3 * sc, -14 * sc], [9 * sc, -9 * sc], [4 * sc, -7 * sc]], c: '#cbab77' }
+        ];
+        faces.forEach(function (f) { poly(ctx, f.p, f.c, 'rgba(70,50,26,.35)'); });
+        ctx.restore();
+      };
+      rubble(cx - 15, cy + 3, 0.95);
+      rubble(cx - 5, cy + 5, 1.05);
+      rubble(cx + 6, cy + 4, 0.9);
+      rubble(cx + 15, cy + 2, 0.85);
+      rubble(cx - 10, cy - 6, 0.8);
+      rubble(cx + 3, cy - 8, 0.75);
+      rubble(cx + 21, cy + 7, 0.7);
+      // the adit: a dark mouth with a timber portal
+      ctx.fillStyle = '#141110';
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy + 6); ctx.lineTo(cx - 8, cy - 5);
+      ctx.quadraticCurveTo(cx, cy - 13, cx + 8, cy - 5);
+      ctx.lineTo(cx + 8, cy + 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + 6); ctx.lineTo(cx - 10, cy - 5);
+      ctx.moveTo(cx + 10, cy + 6); ctx.lineTo(cx + 10, cy - 5);
+      ctx.moveTo(cx - 12, cy - 5); ctx.lineTo(cx + 12, cy - 5);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,236,196,.28)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - 12, cy - 5.6); ctx.lineTo(cx + 12, cy - 5.6); ctx.stroke();
+      // rails running out of the mouth
+      ctx.strokeStyle = '#5a5348'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 3, cy + 6); ctx.lineTo(cx + 5, cy + 20);
+      ctx.moveTo(cx + 4, cy + 6); ctx.lineTo(cx + 12, cy + 20); ctx.stroke();
+      ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) {
+        const t2 = i / 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - 3 + t2 * 8, cy + 6 + t2 * 14);
+        ctx.lineTo(cx + 4 + t2 * 8, cy + 6 + t2 * 14);
+        ctx.stroke();
+      }
+      // a cart of ore
+      ctx.fillStyle = '#7a5a34';
+      ctx.fillRect(cx + 11, cy + 13, 15, 8);
+      ctx.strokeStyle = 'rgba(50,34,18,.75)'; ctx.lineWidth = 1; ctx.strokeRect(cx + 11, cy + 13, 15, 8);
+      ctx.fillStyle = '#4a4f57';
+      ctx.beginPath(); ctx.moveTo(cx + 12, cy + 13); ctx.lineTo(cx + 17, cy + 8); ctx.lineTo(cx + 22, cy + 13); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8b939e';
+      ctx.beginPath(); ctx.moveTo(cx + 17, cy + 12); ctx.lineTo(cx + 20, cy + 8); ctx.lineTo(cx + 24, cy + 13); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#33373c';
+      [[cx + 15, cy + 22], [cx + 23, cy + 22]].forEach(function (p2) {
+        ctx.beginPath(); ctx.arc(p2[0], p2[1], 2.8, 0, 6.3); ctx.fill();
+      });
+      break;
+    }
+    case 'pitchworks': {
+      // an irregular tar pool with a timber derrick and a bucket on a rope
+      const poolPath = (k) => {
+        ctx.beginPath();
+        ctx.moveTo(cx - 21 * k, cy - 2 * k);
+        ctx.quadraticCurveTo(cx - 12 * k, cy - 12 * k, cx + 2 * k, cy - 8 * k);
+        ctx.quadraticCurveTo(cx + 18 * k, cy - 5 * k, cx + 20 * k, cy + 3 * k);
+        ctx.quadraticCurveTo(cx + 12 * k, cy + 12 * k, cx - 2 * k, cy + 9 * k);
+        ctx.quadraticCurveTo(cx - 18 * k, cy + 7 * k, cx - 21 * k, cy - 2 * k);
+        ctx.closePath();
+      };
+      // the dug earth lip, then the tar inside it
+      ctx.fillStyle = '#8d7346';
+      poolPath(1.16); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,52,28,.45)'; ctx.lineWidth = 1; ctx.stroke();
+      const pg = ctx.createLinearGradient(cx, cy - 10, cx, cy + 12);
+      pg.addColorStop(0, '#3d3128'); pg.addColorStop(0.45, '#0a0807'); pg.addColorStop(1, '#2a201a');
+      ctx.fillStyle = pg;
+      poolPath(1); ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = 0.22 + Math.sin(time * 1.3) * 0.05;
+      ctx.fillStyle = '#d2c8c4';
+      ctx.beginPath(); ctx.ellipse(cx - 5, cy - 3, 9, 3.2, -0.12, 0, 6.3); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, cy + 11); ctx.lineTo(cx - 4, cy - 30);
+      ctx.moveTo(cx + 12, cy + 11); ctx.lineTo(cx + 2, cy - 30);
+      ctx.stroke();
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 11, cy - 6); ctx.lineTo(cx + 8, cy - 6);
+      ctx.moveTo(cx - 6, cy - 18); ctx.lineTo(cx + 5, cy - 18); ctx.stroke();
+      ctx.strokeStyle = '#4a3320'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(cx - 1, cy - 30); ctx.lineTo(cx - 1, cy - 14); ctx.stroke();
+      ctx.fillStyle = '#8a6a44';
+      ctx.beginPath(); ctx.moveTo(cx - 4, cy - 14); ctx.lineTo(cx + 2, cy - 14); ctx.lineTo(cx + 1, cy - 9); ctx.lineTo(cx - 3, cy - 9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(40,26,12,.8)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#8a6a44';
+      ctx.beginPath(); ctx.ellipse(cx + 22, cy - 4, 5, 6.2, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(50,34,18,.6)'; ctx.lineWidth = 1; ctx.stroke();
+      break;
+    }
+    case 'blacksmith': {
+      // stone hut, thatch roof, chimney smoking, forge glowing in the front
+      isoBox(ctx, cx, cy, s * 0.82, s * 0.82, H, { left: '#a89c86', right: '#c4b69c', top: '#cec0a4', rows: 4, tileW: 13 });
+      roof(ctx, cx, cy, s * 0.82, s * 0.82, H, 13, { c1: '#6b5a44', c2: '#84704f', rows: 4 });
+      ctx.fillStyle = '#9a9080'; ctx.fillRect(cx + 10, cy - H - 20, 8, 18);
+      ctx.fillStyle = '#7f7666'; ctx.fillRect(cx + 10, cy - H - 23, 8, 4);
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const t2 = (time * 0.45 + i * 0.33) % 1;
+        ctx.globalAlpha = 0.24 * (1 - t2);
+        ctx.fillStyle = '#3a3129';
+        ctx.beginPath(); ctx.arc(cx + 14 + Math.sin(time + i) * 3.4, cy - H - 25 - t2 * 24, 3.2 + t2 * 6.5, 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#241a12';
+      ctx.beginPath();
+      ctx.moveTo(cx - 13, cy + 1); ctx.lineTo(cx - 13, cy - 11);
+      ctx.quadraticCurveTo(cx - 6, cy - 18, cx + 1, cy - 11);
+      ctx.lineTo(cx + 1, cy + 1); ctx.closePath(); ctx.fill();
+      const fg = ctx.createRadialGradient(cx - 6, cy - 4, 1, cx - 6, cy - 4, 16);
+      fg.addColorStop(0, 'rgba(255,186,80,.9)'); fg.addColorStop(1, 'rgba(255,120,30,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(cx - 6, cy - 4, 16, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath(); ctx.ellipse(cx - 6, cy - 2, 4.4, 2.8, 0, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#ffe08a';
+      ctx.beginPath(); ctx.ellipse(cx - 6, cy - 2.6, 2, 1.4, 0, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#6b4a28'; ctx.fillRect(cx + 15, cy + 4, 5, 6);
+      ctx.fillStyle = '#4a4f57';
+      ctx.beginPath();
+      ctx.moveTo(cx + 11, cy + 4); ctx.lineTo(cx + 24, cy + 4); ctx.lineTo(cx + 23, cy - 1);
+      ctx.lineTo(cx + 28, cy - 2); ctx.lineTo(cx + 23, cy - 4); ctx.lineTo(cx + 12, cy - 4);
+      ctx.lineTo(cx + 12, cy - 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6b7079'; ctx.fillRect(cx + 13, cy - 5, 9, 1.8);
+      ctx.strokeStyle = '#5c4226'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy + 3); ctx.lineTo(cx - 20, cy - 14); ctx.stroke();
+      ctx.strokeStyle = '#8b9099'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 23, cy - 13); ctx.lineTo(cx - 23, cy - 4);
+      ctx.moveTo(cx - 20, cy - 14); ctx.lineTo(cx - 17, cy - 5); ctx.stroke();
       break;
     }
     case 'barracks': {
