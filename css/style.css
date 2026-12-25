@@ -437,3 +437,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
   border-radius:16px;border:2px solid var(--wood-edge);padding:3px;
 }
 #minimap{width:104px;height:104px;border-radius:13px}
+
+/* iron and pitch icons, drawn in the same flat gold/stone palette */
+.ico-iron{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 15h16l-3 5H7z' fill='%2397a0ab'/><path d='M6 9h12l-2 5H8z' fill='%23b6bec8'/><path d='M9 4h9l-2 4H9z' fill='%23d2d8df'/></svg>")}
+.ico-pitch{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><ellipse cx='12' cy='16' rx='9' ry='6' fill='%23231f1b'/><ellipse cx='12' cy='15' rx='5' ry='3' fill='%233b342c'/><path d='M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z' fill='%23151311'/></svg>")}
+/* seven pills have to fit the same width: a touch tighter */
+#topbar .res{padding:3px 9px;font-size:13px;gap:5px}
+#topbar .res .ico{width:16px;height:16px}

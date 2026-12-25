@@ -72,6 +72,33 @@ const GLYPHS = {
     ctx.strokeStyle = '#b9bec6'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(4, -30); ctx.quadraticCurveTo(24, -40, 42, -22); ctx.stroke();
   },
+  ironmine(ctx) {
+    stoneRect(ctx, -30, 2, 26, 22); stoneRect(ctx, 4, 6, 24, 18); stoneRect(ctx, -12, -8, 22, 16);
+    ctx.fillStyle = '#4a4f57';
+    ctx.beginPath(); ctx.moveTo(-20, 8); ctx.lineTo(-8, 2); ctx.lineTo(-2, 12); ctx.lineTo(-14, 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8b939e';
+    ctx.beginPath(); ctx.moveTo(10, 12); ctx.lineTo(20, 8); ctx.lineTo(24, 16); ctx.lineTo(14, 20); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(6, 34); ctx.lineTo(26, -22); ctx.stroke();
+    ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(12, -26); ctx.quadraticCurveTo(30, -34, 44, -18); ctx.stroke();
+  },
+  pitchworks(ctx) {
+    const g = ctx.createLinearGradient(0, -4, 0, 30);
+    g.addColorStop(0, '#2a2622'); g.addColorStop(1, '#0d0b0a');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, 16, 34, 15, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = 'rgba(120,140,150,.22)';
+    ctx.beginPath(); ctx.ellipse(-8, 12, 12, 5, 0, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-20, 12); ctx.lineTo(-6, -30); ctx.lineTo(8, -30); ctx.lineTo(22, 12); ctx.stroke();
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-6, -30); ctx.lineTo(8, -30); ctx.stroke();
+    ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(1, -30); ctx.lineTo(1, -8); ctx.stroke();
+    ctx.fillStyle = '#e8a33a';
+    ctx.beginPath(); ctx.arc(1, -6, 4, 0, 6.3); ctx.fill();
+  },
   market(ctx) {
     ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(0, 30); ctx.stroke();
@@ -167,6 +194,7 @@ export class UI {
       res: {
         wood: document.querySelector('#res-wood b'), stone: document.querySelector('#res-stone b'),
         food: document.querySelector('#res-food b'), gold: document.querySelector('#res-gold b'),
+        iron: document.querySelector('#res-iron b'), pitch: document.querySelector('#res-pitch b'),
         pop: document.querySelector('#res-pop b')
       },
       tabs: document.getElementById('tabs'),
@@ -410,6 +438,8 @@ export class UI {
     this.el.res.stone.textContent = fmt(res.stone);
     this.el.res.food.textContent = fmt(res.food);
     this.el.res.gold.textContent = fmt(res.gold);
+    this.el.res.iron.textContent = fmt(res.iron || 0);
+    this.el.res.pitch.textContent = fmt(res.pitch || 0);
     this.el.res.pop.textContent = `${g.popUsed(g.mySide)}/${g.sides[g.mySide].popCap}`;
     this.refreshCosts();
     if (this.selected && this.selected.kind === 'building') this.renderSel();
@@ -419,5 +449,5 @@ export class UI {
 }
 
 function labelOf(k) {
-  return { wood: 'خشب', stone: 'حجر', food: 'أكل', gold: 'ذهب' }[k] || k;
+  return { wood: 'خشب', stone: 'حجر', food: 'أكل', gold: 'ذهب', iron: 'حديد', pitch: 'قار' }[k] || k;
 }

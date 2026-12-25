@@ -19,6 +19,8 @@ export const BUILDINGS = {
   market:     { name: 'السوق', size: 2, hp: 360, cost: { wood: 25 }, cat: 'eco', gold: 0.45, build: 10, desc: 'بيجيب ذهب أكتر من البيوت' },
   storage:    { name: 'المخزن', size: 2, hp: 380, cost: { wood: 20, stone: 10 }, cat: 'home', pop: 4, gold: 0.06, build: 9, desc: 'بيوسّع السكان ويحفظ الغلال' },
   mill:       { name: 'الطاحونة', fem: true, size: 2, hp: 300, cost: { wood: 18, stone: 8 }, cat: 'eco', food: 0.16, build: 8, desc: 'بتطحن الغلال وتزوّد الأكل لوحده' },
+  ironmine:   { name: 'منجم الحديد', size: 2, hp: 340, cost: { wood: 24, stone: 12 }, cat: 'eco', iron: 0.14, build: 10, desc: 'بيطلع حديد من باطن الأرض' },
+  pitchworks: { name: 'بير القار', size: 2, hp: 300, cost: { wood: 20, stone: 6 }, cat: 'eco', pitch: 0.12, build: 9, desc: 'بيستخرج القار الأسود من الأرض' },
   barracks:   { name: 'الثكنة', fem: true, size: 3, hp: 700, cost: { wood: 30, stone: 20 }, cat: 'mil', build: 14, desc: 'بتدرّب الجنود' },
   blacksmith: { name: 'الحداد', size: 2, hp: 420, cost: { wood: 20, stone: 15 }, cat: 'mil', forge: 0.15, build: 11, desc: 'بيحدّد السلاح: جيشك بيضرب أقوى ١٥٪' },
   drill:      { name: 'ميدان التدريب', size: 3, hp: 380, cost: { wood: 22, stone: 10 }, cat: 'mil', drill: 0.2, build: 10, desc: 'التدريب بيخلص أسرع ٢٠٪' },
@@ -77,11 +79,11 @@ export class Game {
     this.humanSides = [0];    // sides a person controls (the AI leaves them alone)
     // five kingdoms on one map: the player and four rival kings
     this.sides = [
-      { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 240, gold: 180 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
-      { id: 1, name: 'ملك الشمال', col: '#e06a5a', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 150 },
-      { id: 2, name: 'ملك الشرق', col: '#d9a441', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 170 },
-      { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 190 },
-      { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 210 }
+      { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 240, gold: 180, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
+      { id: 1, name: 'ملك الشمال', col: '#e06a5a', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 150 },
+      { id: 2, name: 'ملك الشرق', col: '#d9a441', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 170 },
+      { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 190 },
+      { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200, iron: 40, pitch: 30 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 210 }
     ];
     this.generate();
     this.spawnStart();
@@ -600,7 +602,7 @@ export class Game {
 
     for (const s of this.sides) {
       // passive gold from houses/markets, and a forge when a blacksmith stands
-      let g = 0, forge = 0, food = 0, drill = 0;
+      let g = 0, forge = 0, food = 0, drill = 0, iron = 0, pitch = 0;
       for (const b of this.buildings) {
         if (b.side !== s.id || !b.done) continue;
         const d = BUILDINGS[b.type];
@@ -608,9 +610,13 @@ export class Game {
         if (d.forge) forge += d.forge;
         if (d.food) food += d.food;
         if (d.drill) drill += d.drill;
+        if (d.iron) iron += d.iron;
+        if (d.pitch) pitch += d.pitch;
       }
       s.res.gold += g * dt;
       s.res.food += food * dt;
+      s.res.iron = (s.res.iron || 0) + iron * dt;
+      s.res.pitch = (s.res.pitch || 0) + pitch * dt;
       s.forge = Math.min(0.45, forge);
       s.drill = Math.min(0.4, drill);
     }
