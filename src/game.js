@@ -186,6 +186,25 @@ export class Game {
         this.terrain[i] = Math.abs(k) > half ? T.SAND : T.WATER;
       }
     }
+    // wobbly banks: bite in and out of the water so no coast is a ruled line
+    for (let pass = 0; pass < 2; pass++) {
+      const cur = this.terrain.slice();
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x;
+          const n = fbm(x * 0.27 + pass * 17, y * 0.27, this.seed + 31 + pass, 3);
+          if (cur[i] === T.WATER) {
+            if (n > 0.62) this.terrain[i] = T.SAND;
+          } else if (cur[i] === T.SAND || cur[i] === T.GRASS) {
+            let wet = 0;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              if (cur[(y + dy) * W + x + dx] === T.WATER) wet++;
+            }
+            if (wet > 0 && n < 0.36) this.terrain[i] = T.WATER;
+          }
+        }
+      }
+    }
     // stitch the river: every row must overlap the row above it, otherwise the
     // channel breaks into separate ponds when it wanders sideways
     {
@@ -274,6 +293,58 @@ export class Game {
     }
 
 
+    // ---- land biomes: the same sand in several tones, blended at the seams ----
+    this.bioT = new Float32Array(W * H);
+    this.bioG = new Float32Array(W * H);          // 0..1 greenness (moisture near water)
+    this.waterDist = new Int16Array(W * H).fill(999);
+    {
+      const q = [];
+      for (let i = 0; i < W * H; i++) if (this.terrain[i] === T.WATER) { this.waterDist[i] = 0; q.push(i); }
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % W, y = (i - x) / W;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const ni = ny * W + nx;
+          if (this.waterDist[ni] > this.waterDist[i] + 1) { this.waterDist[ni] = this.waterDist[i] + 1; q.push(ni); }
+        }
+      }
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (this.terrain[i] === T.WATER) { this.bioT[i] = -1; continue; }
+          const n = fbm(x * 0.023, y * 0.023, this.seed + 11, 4);
+          const m2 = fbm(x * 0.052 + 30, y * 0.052, this.seed + 17, 3);
+          let b3 = 2.05 + (n - 0.5) * 7.4 + (m2 - 0.5) * 1.2;   // big regions, medium wobble
+          const d = this.waterDist[i];
+          // green fringe: none on the wet sand itself, full two to four tiles back
+          const dg = clamp((d - 1) / 2, 0, 1) * clamp((9 - d) / 4, 0, 1);
+          this.bioG[i] = dg * 0.72;
+          const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+          if (edge < 22) b3 += (1 - edge / 22) * 1.3;         // rocky desert in the far corners
+          this.bioT[i] = clamp(b3, 0, 5);
+        }
+      }
+      // blobs, not tiles: a jittered grid of soft discs that overlap into
+      // organic regions with ragged borders (a per-tile fill reads as a quilt)
+      this.bioBlobs = [];
+      const hb = (x, y) => {
+        let h2 = (x * 374761393 + y * 668265263) | 0;
+        h2 = (h2 ^ (h2 >> 13)) * 1274126177 | 0;
+        return ((h2 ^ (h2 >> 16)) >>> 0) / 4294967295;
+      };
+      for (let y = 2; y < H; y += 4) {
+        for (let x = 2; x < W; x += 4) {
+          const jx = x + hb(x, y) * 3 - 1.5, jy = y + hb(y + 7, x + 3) * 3 - 1.5;
+          const i = Math.round(jy) * W + Math.round(jx);
+          if (i < 0 || i >= W * H) continue;
+          const bt = this.bioT[i];
+          if (bt < 0) continue;
+          this.bioBlobs.push({ x: jx, y: jy, r: 6.5 + hb(x + 11, y + 5) * 5.5, t: bt });
+        }
+      }
+    }
+
     // tree clumps, rocks, bushes
     const put = (type, count, clumps, spread, amt) => {
       for (let c = 0; c < clumps; c++) {
@@ -293,9 +364,62 @@ export class Game {
     put(T.ROCK, 160, 22, 2.8, 50);
     put(T.BUSH, 130, 22, 2.6, 40);
 
+    // ---- dirt roads between the kingdoms, so travel has a shape ----
+    {
+      const link = (ax, ay, bx, by) => {
+        const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 1.5);
+        for (let s2 = 0; s2 <= steps; s2++) {
+          const t = s2 / steps;
+          const px = Math.round(ax + (bx - ax) * t + Math.sin(t * 9 + ax) * 2.4);
+          const py = Math.round(ay + (by - ay) * t + Math.cos(t * 7 + by) * 2.4);
+          for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const x = px + dx, y = py + dy;
+            if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+            const i = y * W + x;
+            if (this.terrain[i] === T.WATER) continue;
+            this.terrain[i] = T.DIRT;
+          }
+        }
+      };
+      const hub = [this.bases[0][0] + 4, this.bases[0][1] + 4];
+      for (let k = 1; k < this.bases.length; k++) {
+        link(hub[0], hub[1], this.bases[k][0] + 4, this.bases[k][1] + 4);
+      }
+    }
+
+    // ---- rocky hills in the far corners and a couple of oases ----
+    {
+      for (const [hx, hy] of [[9, 9], [W - 10, 9], [9, H - 10], [W - 10, H - 10], [W - 12, Math.round(H * 0.5)]]) {
+        for (let k = 0; k < 120; k++) {
+          const a = rng.next() * 6.28, r = Math.pow(rng.next(), 0.55) * 10;
+          const x = Math.round(hx + Math.cos(a) * r), y = Math.round(hy + Math.sin(a) * r);
+          if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+          const i = y * W + x;
+          if (this.terrain[i] === T.WATER || this.terrain[i] === T.ROCK) continue;
+          if (this.nearBase(x, y, 3)) continue;
+          this.terrain[i] = T.ROCK;
+          this.amount[i] = 60 + Math.floor(rng.next() * 90);
+        }
+      }
+      for (const [ox, oy] of [[Math.round(W * 0.30), Math.round(H * 0.30)], [Math.round(W * 0.66), Math.round(H * 0.72)]]) {
+        for (let y = oy - 4; y <= oy + 4; y++) {
+          for (let x = ox - 5; x <= ox + 5; x++) {
+            if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) continue;
+            const d = Math.hypot(x - ox, (y - oy) * 1.35);
+            const i = y * W + x;
+            if (this.nearBase(x, y, 6)) continue;
+            if (d < 2.2 + fbm(x * 0.4, y * 0.4, this.seed + 5, 2) * 1.6) { this.terrain[i] = T.WATER; this.amount[i] = 0; }
+            else if (d < 4.6) { this.terrain[i] = T.GRASS; }
+          }
+        }
+        this.oases = this.oases || [];
+        this.oases.push([ox, oy]);
+      }
+    }
+
     // decorative dirt around bases
-    for (const [bx, by] of [[9, 45], [45, 9]]) {
-      for (let y = by - 7; y <= by + 7; y++) for (let x = bx - 7; x <= bx + 7; x++) {
+    for (const [bx, by] of this.bases) {
+      for (let y = by - 8; y <= by + 8; y++) for (let x = bx - 8; x <= bx + 8; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const i = y * W + x;
         const d = dist(x, y, bx, by);

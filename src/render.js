@@ -10,6 +10,24 @@ import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleAr
 
 const CH = 8; // tiles per terrain chunk
 
+// land biome ramp: pale sand -> dark sand -> gravel desert -> dry valley -> river green
+const BIO_STOPS = [
+  [255, 243, 214], [216, 178, 128], [178, 174, 160], [150, 116, 82], [146, 168, 106]
+];
+const BIO_LUT = (() => {
+  const out = [];
+  for (let k = 0; k <= 40; k++) {
+    const t = (k / 40) * (BIO_STOPS.length - 1);
+    const i0 = Math.min(BIO_STOPS.length - 1, Math.floor(t)), i1 = Math.min(BIO_STOPS.length - 1, i0 + 1);
+    const f = t - i0;
+    const c0 = BIO_STOPS[i0], c1 = BIO_STOPS[i1];
+    out.push('rgb(' + Math.round(c0[0] + (c1[0] - c0[0]) * f) + ',' +
+      Math.round(c0[1] + (c1[1] - c0[1]) * f) + ',' +
+      Math.round(c0[2] + (c1[2] - c0[2]) * f) + ')');
+  }
+  return out;
+})();
+
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas;
@@ -98,6 +116,44 @@ export class Renderer {
   }
 
   // ---------------- terrain ----------------
+  // a W x H canvas holding the biome colour of every tile; drawn once per map
+  // the biome field, filled so water carries the nearest land value, cached per map
+  bioField() {
+    const game = this.game;
+    if (!game.bioT) return null;
+    if (this._bioF && this._bioFor === game.bioT) return this._bioF;
+    const W = game.w, H = game.h, N = W * H;
+    const fill = (src) => {
+      const F = new Float32Array(src);
+      const mask = new Uint8Array(N);
+      for (let i = 0; i < N; i++) mask[i] = src[i] >= 0 ? 1 : 0;
+      for (let pass = 0; pass < 40; pass++) {
+        let changed = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (mask[i]) continue;
+          let s = 0, n = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx, Y = y + dy;
+            if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+            const j = Y * W + X;
+            if (!mask[j]) continue;
+            s += F[j]; n++;
+          }
+          if (n) { F[i] = s / n; mask[i] = 2; changed++; }
+        }
+        if (!changed) break;
+        for (let i = 0; i < N; i++) if (mask[i] === 2) mask[i] = 1;
+      }
+      return F;
+    };
+    const land = new Uint8Array(N);
+    for (let i = 0; i < N; i++) land[i] = game.bioT[i] >= 0 ? 1 : 0;
+    this._bioF = { W, H, F: fill(game.bioT), G: fill(game.bioG), land };
+    this._bioFor = game.bioT;
+    return this._bioF;
+  }
+
   chunkCanvas(cx, cy, tv) {
     const S = Math.min(1.5, this.dpr);         // bake at device pixels
     const key = cx + ',' + cy + ',' + S;
@@ -132,6 +188,69 @@ export class Renderer {
       g.fillRect(0, 0, c.width, c.height);
     }
 
+    // ---- land biomes: the field is sampled in tile space for every overlay
+    // pixel, then scaled up axis-aligned. Drawing the field image through the
+    // iso skew made the image resampler print a diamond lattice on the ground. ----
+    const bf = this.bioField();
+    if (bf) {
+      const OS = 8;                                  // device px per overlay sample
+      const ow = Math.ceil(c.width / OS), oh = Math.ceil(c.height / OS);
+      if (!this._ov || this._ov.width < ow || this._ov.height < oh) {
+        this._ov = document.createElement('canvas');
+        this._ov.width = Math.max(ow, 512); this._ov.height = Math.max(oh, 512);
+      }
+      const ov = this._ov, og = ov.getContext('2d');
+      const oimg = og.createImageData(ow, oh);
+      const od = oimg.data;
+      const stops = [[243, 228, 195], [226, 197, 148], [205, 169, 117],
+                     [178, 158, 130], [143, 118, 90], [151, 97, 59]];
+      const GREEN = [130, 145, 92];
+      const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
+      const at = (A, x, y) => {
+        x = x < 0 ? 0 : x >= W ? W - 1 : x;
+        y = y < 0 ? 0 : y >= H ? H - 1 : y;
+        return A[y * W + x];
+      };
+      // sample on a world-anchored grid, so neighbouring chunks read the same
+      // field values and their overlays cannot step against each other
+      const GS = OS / S;
+      for (let py = 0; py < oh; py++) {
+        const wy0 = ((py + 0.5) * OS) / S - offY;
+        const wy = Math.floor(wy0 / GS) * GS + GS * 0.5;
+        for (let px = 0; px < ow; px++) {
+          const wx0 = ((px + 0.5) * OS) / S - offX;
+          const wx = Math.floor(wx0 / GS) * GS + GS * 0.5;
+          const tx = (wx / HW + wy / HH) / 2 - 0.5;
+          const ty = (wy / HH - wx / HW) / 2 - 0.5;
+          const x0 = Math.floor(tx), y0 = Math.floor(ty);
+          const fx = tx - x0, fy = ty - y0;
+          const o = (py * ow + px) * 4;
+          const m = (at(LAND, x0, y0) * (1 - fx) + at(LAND, x0 + 1, y0) * fx) * (1 - fy) +
+                    (at(LAND, x0, y0 + 1) * (1 - fx) + at(LAND, x0 + 1, y0 + 1) * fx) * fy;
+          if (m <= 0.004) { od[o + 3] = 0; continue; }
+          const bt = (at(F, x0, y0) * (1 - fx) + at(F, x0 + 1, y0) * fx) * (1 - fy) +
+                     (at(F, x0, y0 + 1) * (1 - fx) + at(F, x0 + 1, y0 + 1) * fx) * fy;
+          const gv = Math.max(0, Math.min(1,
+            (at(G, x0, y0) * (1 - fx) + at(G, x0 + 1, y0) * fx) * (1 - fy) +
+            (at(G, x0, y0 + 1) * (1 - fx) + at(G, x0 + 1, y0 + 1) * fx) * fy));
+          const t = Math.max(0, Math.min(1, bt / 5)) * (stops.length - 1);
+          const i0 = Math.min(stops.length - 1, Math.floor(t)), i1 = Math.min(stops.length - 1, i0 + 1);
+          const f2 = t - i0, c0 = stops[i0], c1 = stops[i1];
+          const r0 = c0[0] + (c1[0] - c0[0]) * f2, g0 = c0[1] + (c1[1] - c0[1]) * f2, b0 = c0[2] + (c1[2] - c0[2]) * f2;
+          od[o] = r0 + (GREEN[0] - r0) * gv;
+          od[o + 1] = g0 + (GREEN[1] - g0) * gv;
+          od[o + 2] = b0 + (GREEN[2] - b0) * gv;
+          od[o + 3] = Math.round(255 * Math.min(1, m));
+        }
+      }
+      og.putImageData(oimg, 0, 0);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.imageSmoothingEnabled = true;
+      g.globalAlpha = 0.82;
+      g.drawImage(ov, 0, 0, ow, oh, 0, 0, ow * OS, oh * OS);
+      g.globalAlpha = 1;
+    }
+
     // ---- tiles: water, rock base and per-tile tint ----
     g.setTransform(S, 0, 0, S, offX * S, offY * S);
     const diamondPath = (px, py) => {
@@ -155,15 +274,14 @@ export class Renderer {
           g.save(); diamondPath(p.x, p.y);
           g.fillStyle = '#8f8878'; g.fill(); g.restore();
         }
-        // tone variation: fine per-tile plus a large smooth field, both computed
-        // from world coordinates so no chunk edge can ever show
-        const tint = (v - 0.5) * 0.05;
-        const macro = fbm(x * 0.055, y * 0.055, 3, 3) - 0.5;
-        const amt = Math.abs(tint) + Math.abs(macro) * 0.30 + 0.01;
-        if (amt > 0.012) {
+        // tone variation: one smooth field only. A per-tile random term printed a
+        // diamond lattice once the biome tint flattened the ground underneath it.
+        const macro = fbm(x * 0.045, y * 0.045, 3, 3) - 0.5;
+        const amt = Math.abs(macro) * 0.42;
+        if (amt > 0.02) {
           g.save(); diamondPath(p.x, p.y);
-          g.globalAlpha = Math.min(0.22, amt);
-          g.fillStyle = (tint + macro) > 0 ? '#f0dcb0' : '#4a3c22';
+          g.globalAlpha = Math.min(0.20, amt);
+          g.fillStyle = macro > 0 ? '#f0dcb0' : '#4a3c22';
           g.fill(); g.restore();
         }
       }
@@ -187,7 +305,11 @@ export class Renderer {
         }
         if (!nearWater) continue;
         const p = isoToScreen(x + 0.5, y + 0.5);
-        blob(p.x, p.y, 26, 'rgba(198,180,132,.55)', 0.4);
+        // wet sand: a darker, cooler band right where the land meets the water
+        g.save(); diamondPath(p.x, p.y);
+        g.globalAlpha = 0.46; g.fillStyle = '#7a6240';
+        g.fill(); g.restore();
+        blob(p.x, p.y, 24, 'rgba(150,124,84,.60)', 0.5);
       }
     }
     // ---- ground variety: dunes, gravel, cracks and old cart tracks ----
@@ -203,7 +325,7 @@ export class Renderer {
         if (!game.inBounds(Math.round(px), Math.round(py))) continue;
         if (game.terrainAt(Math.round(px), Math.round(py)) === T.WATER) continue;
         const q = isoToScreen(px, py);
-        blob(q.x, q.y, 92 + h * 52, h > 0.5 ? 'rgba(248,228,182,.55)' : 'rgba(92,70,36,.55)', 0.15 + h * 0.10);
+        blob(q.x, q.y, 150 + h * 70, h > 0.5 ? 'rgba(248,228,182,.50)' : 'rgba(92,70,36,.50)', 0.06 + h * 0.05);
       }
     }
     for (let y = oy; y < oy + tiles; y++) {
