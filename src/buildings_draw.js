@@ -2,7 +2,7 @@
 // صلاح الدين - building art (isometric, hand-painted look)
 // ---------------------------------------------------------------
 import { TILE_W, TILE_H, Assets, clamp } from './util.js';
-import { diamond, poly } from './sprites.js';
+import { diamond, poly, drawFlames } from './sprites.js';
 
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -707,40 +707,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
       ctx.stroke(); ctx.restore();
     }
     if (burning) {
-      const f = Math.sin(time * 9) * 0.5 + Math.sin(time * 15.3) * 0.3;
-      const gl = ctx.createRadialGradient(cx, py - 6, 2, cx, py - 6, 46);
-      gl.addColorStop(0, 'rgba(255,172,64,.42)');
-      gl.addColorStop(1, 'rgba(255,120,30,0)');
-      ctx.fillStyle = gl;
-      ctx.beginPath(); ctx.arc(cx, py - 6, 46, 0, 6.3); ctx.fill();
-      // a wall of fire along the trench, not a row of candles
-      for (let i = -3; i <= 3; i++) {
-        const fx = cx + i * 8;
-        const fy = py + (i % 2 ? 2.5 : -0.5);
-        const hgt = 22 + Math.sin(time * 8 + i * 1.7) * 5 + f * 3 - Math.abs(i) * 2.2;
-        const wd = 6.4 - Math.abs(i) * 0.5;
-        const fl = (h, col, w2) => {
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.moveTo(fx - w2, fy);
-          ctx.quadraticCurveTo(fx - w2 * 0.5, fy - h * 0.65, fx + f * 1.2, fy - h);
-          ctx.quadraticCurveTo(fx + w2 * 0.5, fy - h * 0.6, fx + w2, fy);
-          ctx.closePath(); ctx.fill();
-        };
-        fl(hgt, '#e2681e', wd);
-        fl(hgt * 0.66, '#f5a52c', wd * 0.7);
-        fl(hgt * 0.36, '#ffe08a', wd * 0.42);
-      }
-      ctx.save();
-      for (let i = 0; i < 4; i++) {
-        const t2 = (time * 0.5 + i * 0.27) % 1;
-        const sx = cx + Math.sin(time * 1.2 + i * 2.1) * 9;
-        const sy = py - 14 - t2 * 34;
-        ctx.globalAlpha = 0.16 * (1 - t2);
-        ctx.fillStyle = '#3a3129';
-        ctx.beginPath(); ctx.arc(sx, sy, 5 + t2 * 9, 0, 6.3); ctx.fill();
-      }
-      ctx.restore();
+      drawFlames(ctx, cx, py + 1, time, { scale: 1.0, spread: 1.35, tongues: 7 });
     }
   }
 

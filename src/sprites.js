@@ -166,6 +166,72 @@ const ART_PAL = { leather: '#6b4a28', leatherDark: '#4a3018', sand: '#e6cf9e', s
 // one accent per side so armies stay tellable apart without recolouring the whole figure
 const SIDE_ACCENT = ['#2f6b4f', '#8c2f2f', '#9a6f1f', '#4b2f6b', '#1f5a7a'];
 
+// one flame renderer for every fire in the game: a warm pool of light on the
+// ground, a dark smoke column, licking tongues with a bright core, and embers.
+export function drawFlames(ctx, x, y, time, opt = {}) {
+  const sc = opt.scale || 1;
+  const n = opt.tongues || 5;
+  const spread = (opt.spread || 1);
+  ctx.save();
+  ctx.translate(x, y);
+  // warm light on the ground
+  const g = ctx.createRadialGradient(0, -4 * sc, 2, 0, -4 * sc, 48 * sc);
+  g.addColorStop(0, 'rgba(255,176,72,.32)');
+  g.addColorStop(0.55, 'rgba(255,132,40,.13)');
+  g.addColorStop(1, 'rgba(255,110,30,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, -4 * sc, 48 * sc, 0, 6.3); ctx.fill();
+  // smoke, rising and drifting behind the tongues
+  for (let i = 0; i < 5; i++) {
+    const t2 = (time * 0.32 + i * 0.2) % 1;
+    const sy = -20 * sc - t2 * 46 * sc;
+    const sx = Math.sin(time * 1.1 + i * 1.9) * (6 + t2 * 10) * sc;
+    ctx.globalAlpha = 0.22 * (1 - t2);
+    ctx.fillStyle = '#241d18';
+    ctx.beginPath(); ctx.arc(sx, sy, (4 + t2 * 8) * sc, 0, 6.3); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // the body of the fire, so the tongues read as one blaze, not a row of candles
+  const body = ctx.createRadialGradient(0, -10 * sc, 2, 0, -10 * sc, 26 * spread * sc);
+  body.addColorStop(0, 'rgba(255,206,110,.95)');
+  body.addColorStop(0.45, 'rgba(238,124,32,.85)');
+  body.addColorStop(1, 'rgba(184,70,26,0)');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, -6 * sc, 15 * spread * sc, 11 * sc, 0, 0, 6.3); ctx.fill();
+  // tongues: four nested layers, each with its own sway
+  for (let i = 0; i < n; i++) {
+    const f = n > 1 ? i / (n - 1) - 0.5 : 0;
+    const bx = f * 26 * spread * sc;
+    const ph = i * 1.7;
+    const wob = Math.sin(time * 7.5 + ph) * 0.5 + Math.sin(time * 13.1 + ph * 1.7) * 0.3;
+    const hgt = (23 + 11 * Math.cos(f * 3.1) + wob * 5) * sc;
+    const wid = Math.max(2.2, 7.6 - Math.abs(f) * 2.6) * sc;
+    const sway = Math.sin(time * 3.4 + ph) * 3.6 * sc;
+    const tongue = (h, w2, col, dx) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(bx - w2 + dx, 0);
+      ctx.bezierCurveTo(bx - w2 * 1.2 + dx, -h * 0.4, bx - w2 * 0.4 + sway + dx, -h * 0.78, bx + sway * 1.2 + dx, -h);
+      ctx.bezierCurveTo(bx + w2 * 0.55 + sway + dx, -h * 0.72, bx + w2 * 1.15 + dx, -h * 0.38, bx + w2 + dx, 0);
+      ctx.closePath(); ctx.fill();
+    };
+    tongue(hgt, wid, '#b8461a', 0);
+    tongue(hgt * 0.8, wid * 0.74, '#e8761f', sway * 0.14);
+    tongue(hgt * 0.52, wid * 0.46, '#ffbe4e', sway * 0.22);
+    tongue(hgt * 0.27, wid * 0.24, '#fff1c0', sway * 0.3);
+  }
+  // embers drifting up
+  for (let i = 0; i < 4; i++) {
+    const t3 = (time * 0.7 + i * 0.31) % 1;
+    ctx.globalAlpha = 0.8 * (1 - t3);
+    ctx.fillStyle = i % 2 ? '#ffcf6a' : '#ff9a3c';
+    ctx.beginPath();
+    ctx.arc(Math.sin(time * 2 + i * 2.4) * 13 * sc, -t3 * 42 * sc, 1.5 * sc, 0, 6.3);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawUnit(ctx, u, time) {
   const accent = SIDE_ACCENT[u.side] || SIDE_ACCENT[0];
   const moving = u.state === 'move' || u.state === 'wander' || u.state === 'job' || u.state === 'build' || u.state === 'buildwork' || u.state === 'attack';
@@ -391,28 +457,10 @@ export function drawDecor(ctx, d, time) {
     ctx.fillStyle = '#cfc3ad';
     ctx.fillRect(13, -9, 3, 9);
   } else if (d.type === 'fire') {
-    const f = Math.sin(time * 9) * 0.5 + Math.sin(time * 13.7) * 0.3;
-    // glow
-    const g = ctx.createRadialGradient(0, -6, 1, 0, -6, 34);
-    g.addColorStop(0, 'rgba(255,170,60,.42)');
-    g.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, -6, 34, 0, 6.3); ctx.fill();
-    // logs
+    // logs first, then the shared flame renderer on top of them
     ctx.strokeStyle = '#4a3320'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, -2); ctx.moveTo(-6, -2); ctx.lineTo(6, 1); ctx.stroke();
-    // flames
-    const flame = (h, col, w) => {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.moveTo(-w, -2);
-      ctx.quadraticCurveTo(-w * 0.6, -h * 0.6, 0 + f * 1.5, -h);
-      ctx.quadraticCurveTo(w * 0.6, -h * 0.6, w, -2);
-      ctx.closePath(); ctx.fill();
-    };
-    flame(20 + f * 4, '#e8862a', 7);
-    flame(14 + f * 3, '#f5c04a', 4.6);
-    flame(8 + f * 2, '#fff0b0', 2.6);
+    drawFlames(ctx, 0, -1, time, { scale: 0.62, tongues: 4 });
   }
   ctx.restore();
 }
