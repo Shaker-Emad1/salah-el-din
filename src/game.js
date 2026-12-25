@@ -67,11 +67,11 @@ export class Game {
     this.over = null;
     // five kingdoms on one map: the player and four rival kings
     this.sides = [
-      { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 220, gold: 160 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
-      { id: 1, name: 'ملك الشمال', col: '#e06a5a', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 70 },
-      { id: 2, name: 'ملك الشرق', col: '#d9a441', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 80 },
-      { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 90 },
-      { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 100 }
+      { id: 0, name: 'بيتك', col: '#8fc46a', res: { wood: 260, stone: 160, food: 240, gold: 180 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 55 },
+      { id: 1, name: 'ملك الشمال', col: '#e06a5a', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 150 },
+      { id: 2, name: 'ملك الشرق', col: '#d9a441', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 170 },
+      { id: 3, name: 'ملك الجنوب', col: '#9a6ad0', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 190 },
+      { id: 4, name: 'ملك البحر', col: '#4aa3c9', res: { wood: 300, stone: 200, food: 260, gold: 200 }, popCap: 4, wave: 0, aiTimer: 0, attackTimer: 210 }
     ];
     this.generate();
     this.spawnStart();
@@ -257,7 +257,6 @@ export class Game {
       const w = spot('woodcutter'); if (w) this.addBuilding('woodcutter', w.x, w.y, s.id, true);
       const f = spot('farm'); if (f) this.addBuilding('farm', f.x, f.y, s.id, true);
       for (let i = 0; i < 4; i++) this.spawnUnit('peasant', s.id, bx + 2 + (i % 2), by + 3 + Math.floor(i / 2));
-      if (s.id > 0) for (let i = 0; i < 2; i++) this.spawnUnit('spearman', s.id, bx + 3 + i, by + 4);
     }
     this.waterCount = 0;
     for (let i = 0; i < this.terrain.length; i++) if (this.terrain[i] === T.WATER) this.waterCount++;
@@ -1008,7 +1007,7 @@ export class Game {
 
     // 1. economy first, one construction at a time
     let want = null;
-    if (buildingNow === 0 && my.length < 16) {
+    if (buildingNow < 2 && my.length < 16) {
       if (count('farm') < 2) want = 'farm';
       else if (count('woodcutter') < 2) want = 'woodcutter';
       else if (count('quarry') < 1) want = 'quarry';
@@ -1034,10 +1033,10 @@ export class Game {
 
     // 3. attack waves, at whichever kingdom is closest
     const army = this.units.filter(u => u.side === side && u.type !== 'peasant');
-    const need = 4 + s.wave * 2;
+    const need = 5 + s.wave * 2;
     if (army.length >= need && s.attackTimer <= 0) {
       s.wave++;
-      s.attackTimer = 75;
+      s.attackTimer = 95;
       const target = this.pickAttackTarget(side);
       if (target) {
         this.attackTarget(army, target);

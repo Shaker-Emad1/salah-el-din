@@ -336,8 +336,8 @@ export class Renderer {
     const mask = this._wm;
 
     // 2. two blurs of it: a tight one for the water edge, a wide one for the wet sand
-    const bg = layer('_wb'); bg.filter = 'blur(6px)'; bg.drawImage(mask, 0, 0);
-    const sg = layer('_ws'); sg.filter = 'blur(14px)'; sg.drawImage(mask, 0, 0);
+    const bg = layer('_wb'); bg.filter = `blur(${(5 * z).toFixed(1)}px)`; bg.drawImage(mask, 0, 0);
+    const sg = layer('_ws'); sg.filter = `blur(${(12 * z).toFixed(1)}px)`; sg.drawImage(mask, 0, 0);
 
     // 3. sand halo
     const sand = layer('_wsa');
@@ -505,10 +505,17 @@ export class Renderer {
       ctx.translate(s.x, sy);
       const ang = Math.atan2((p.ty - p.sy) * HH, (p.tx - p.sx) * HW);
       ctx.rotate(ang);
-      ctx.strokeStyle = '#e8dfc0'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(6, 0); ctx.stroke();
-      ctx.fillStyle = '#cfcfcf';
-      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(3, -2); ctx.lineTo(3, 2); ctx.closePath(); ctx.fill();
+      // trail first, so a player can see where the shot came from and went
+      ctx.strokeStyle = 'rgba(240,228,190,.30)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-6, 0); ctx.stroke();
+      ctx.strokeStyle = '#3a2c18'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(6, 0); ctx.stroke();
+      ctx.strokeStyle = '#f4e8c2'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(6, 0); ctx.stroke();
+      ctx.fillStyle = '#3a2c18';
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(3, -3); ctx.lineTo(3, 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e6e6e6';
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(4, -2); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
