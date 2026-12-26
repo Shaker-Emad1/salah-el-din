@@ -515,8 +515,8 @@ export class Game {
     // courtyard life, kept tight against each keep so nothing stands alone on
     // bare sand: the fire, the cart and the people sit in the yard itself
     const yard = (cx, cy) => {
-      for (let i = 0; i < 6; i++) add('child', cx + rng.range(-1.6, 1.6), cy + rng.range(-1.2, 1.4), 2.2);
-      for (let i = 0; i < 6; i++) add('chicken', cx + rng.range(-1.8, 1.8), cy + rng.range(-1.4, 1.6), 1.6);
+        // chickens and children were procedural stick figures: at the closer camera
+    // they read as flat white blobs, so they are out until painted art exists
       add('fire', cx - 0.4, cy + 0.2, 0);
       add('cart', cx + 1.5, cy + 1.2, 0);
     };

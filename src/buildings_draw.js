@@ -18,15 +18,31 @@ function shade(hex, amt) {
 }
 
 function shadow(ctx, cx, cy, wT, dT) {
+  // one hard, directional cast shadow for every building: the sun sits at the
+  // upper left, so the silhouette is thrown down and to the right. The hull is
+  // the footprint diamond swept along the light vector, filled flat - a soft
+  // radial blob read as a grey plate, not a shadow.
   const w = (wT + dT) * HW, h = (wT + dT) * HH;
+  const ox = w * 0.52, oy = h * 0.52;
   ctx.save();
-  const g = ctx.createRadialGradient(cx + 6, cy + 6, 2, cx + 6, cy + 6, w * 0.62);
-  g.addColorStop(0, 'rgba(12,8,4,.38)');
-  g.addColorStop(0.65, 'rgba(12,8,4,.18)');
-  g.addColorStop(1, 'rgba(12,8,4,0)');
-  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(cx + 6, cy + 6, w * 0.6, h * 0.72, 0, 0, 6.3);
+  ctx.moveTo(cx - w, cy);
+  ctx.lineTo(cx, cy + h);
+  ctx.lineTo(cx + ox, cy + h + oy);
+  ctx.lineTo(cx + w + ox, cy + oy);
+  ctx.lineTo(cx + ox, cy - h + oy);
+  ctx.lineTo(cx, cy - h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(118,82,42,.30)';
+  ctx.fill();
+  // the contact edge stays a touch darker so the base sits on the ground
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.92, cy + h * 0.06);
+  ctx.lineTo(cx, cy + h * 0.96);
+  ctx.lineTo(cx + w * 0.92, cy + h * 0.06);
+  ctx.lineTo(cx, cy - h * 0.86);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(92,62,30,.16)';
   ctx.fill();
   ctx.restore();
 }
@@ -281,7 +297,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
 
   // the castle carries its own painted shadows in the sprite set; the code
   // ellipse under it read as a grey plate that did not match the building
-  if (!opt.icon && t !== 'keep') shadow(ctx, cx, cy, s, s);
+  if (!opt.icon) shadow(ctx, cx, cy, s, s);
 
   if (!done) {
     drawConstruction(ctx, b, time, cx, cy);
@@ -302,7 +318,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
       // butt together and the gatehouse sits exactly on the wall line.
       const S = s;
       const P = (lx, ly) => [cx + (lx - ly) * HW, cy + (lx + ly - S) * HH];
-      const ANCHOR = { 'w1-wall-intact': [240, 262], '01-castle-gate': [204, 286], '10-keep': [220, 282] };
+      const ANCHOR = { 'w1-wall-intact': [480, 524], '01-castle-gate': [408, 572], '10-keep': [440, 564] };
       const put = (name, gx, gy, width, opt = {}) => {
         const a = Art.sprites && Art.sprites[name];
         if (!a) return false;
