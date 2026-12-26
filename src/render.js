@@ -11,8 +11,9 @@ import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleAr
 const CH = 8; // tiles per terrain chunk
 
 // land biome ramp: pale sand -> dark sand -> gravel desert -> dry valley -> river green
+// measured against the reference render: ground #f0bd7c, light #f9c383, shade #a8805c
 const BIO_STOPS = [
-  [238, 206, 156], [208, 166, 112], [180, 144, 100], [150, 110, 70], [140, 156, 96]
+  [255, 205, 148], [248, 192, 130], [242, 184, 122], [228, 170, 114], [160, 168, 112]
 ];
 const BIO_LUT = (() => {
   const out = [];
@@ -125,7 +126,7 @@ export class Renderer {
                        (availH - 52) / Math.max(1, maxY - minY));   // clear air under the resource bar and over the build bar
     // frame close: the reference look is a big gate and towers with the wall
     // running off the edges, not the whole fortress shrunk into the band
-    this.cam.zoom = clamp(z * 1.42, 0.35, 3.0);
+    this.cam.zoom = clamp(z * 1.95, 0.35, 4.0);
     this.cam.x = (minX + maxX) / 2;
     this.cam.y = (minY + maxY) / 2 - (lift || 0) * availH / this.cam.zoom;
     this.cam.y -= 34 / this.cam.zoom;   // keep the tower's finial clear of the resource bar
@@ -505,7 +506,9 @@ export class Renderer {
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
       // four real regions with a crisp but noisy border, not a soft wash
-      const bands = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
+      // the four ground bands, measured off the reference render:
+      // lit sand #f9c383 / body #f0bd7c / gravel #ce9e6e / shade #a8805c
+      const bands = [[255, 198, 126], [248, 190, 118], [214, 160, 104], [176, 132, 88]];
       const WET = [126, 96, 60];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
@@ -574,17 +577,17 @@ export class Renderer {
             if (gr(gx >> 1, gy >> 1) > 0.94) dr -= 12;   // same grit as the darker sand
           } else if (k === 1) {                       // mid sand: grit
             dr = (gr(gx, gy) - 0.5) * 15;
-            if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 13;
+            if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 8;
           } else if (k === 2) {
             // ground tone only: the stone pieces themselves are drawn as shapes in
             // drawGroundDetail, where they stay crisp at any zoom
             dr = (gr(gx, gy) - 0.5) * 15;
-            if (gr(gx >> 1, gy >> 1) > 0.90) dr -= 13;
+            if (gr(gx >> 1, gy >> 1) > 0.90) dr -= 8;
           } else {                                    // dark: heavy grit
-            dr = (gr(gx, gy) - 0.5) * 23;
-            if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 15;
+            dr = (gr(gx, gy) - 0.5) * 14;
+            if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 9;
           }
-          if (inBorder && gr(gx, gy) > 0.88) dr -= 18;  // a few loose stones on the seam
+          if (inBorder && gr(gx, gy) > 0.88) dr -= 11;  // a few loose stones on the seam
           r0 += dr; g0 += dr * 0.92; b0 += dr * 0.80;
 
 
@@ -1041,9 +1044,9 @@ export class Renderer {
     // costing a single draw call
     {
       const g = ctx.createLinearGradient(0, 0, this.canvas.width * 0.85, this.canvas.height * 1.1);
-      g.addColorStop(0, 'rgba(255,230,178,0.10)');
+      g.addColorStop(0, 'rgba(255,226,168,0.12)');
       g.addColorStop(0.45, 'rgba(255,208,142,0.03)');
-      g.addColorStop(1, 'rgba(92,54,24,0.09)');
+      g.addColorStop(1, 'rgba(150,96,48,0.05)');
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = g;
@@ -1256,18 +1259,32 @@ export class Renderer {
 
     // vignette / grade
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const g2 = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.78);
+    // vignette: warm and shallow. A cold, heavy vignette was dragging the sand
+    // down to mud; the reference is bright to the corners.
+    const g2 = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.55, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.92);
     g2.addColorStop(0, 'rgba(0,0,0,0)');
-    g2.addColorStop(1, 'rgba(10,6,2,.42)');
+    g2.addColorStop(1, 'rgba(96,54,20,.16)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, this.w, this.h);
-    // warm sunlight wash
+    // sunlight: warm at both ends, no cold blue in the shade
     const g3 = ctx.createLinearGradient(0, 0, this.w, this.h);
-    g3.addColorStop(0, 'rgba(255,214,140,.10)');
-    g3.addColorStop(0.5, 'rgba(255,200,120,0)');
-    g3.addColorStop(1, 'rgba(40,30,80,.10)');
+    g3.addColorStop(0, 'rgba(255,224,164,.14)');
+    g3.addColorStop(0.55, 'rgba(255,205,130,.05)');
+    g3.addColorStop(1, 'rgba(150,96,44,.08)');
     ctx.fillStyle = g3;
     ctx.fillRect(0, 0, this.w, this.h);
+    // final grade: lift the sand to the reference gold (#f0bd7c) without
+    // clipping the sandstone walls
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = '#ffd3a2';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#e2b378';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
   }
 
   // ---------------- minimap ----------------

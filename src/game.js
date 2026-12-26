@@ -496,9 +496,10 @@ export class Game {
       const [bx, by] = this.bases[s.id];
       this.addBuilding('keep', bx, by, s.id, true);
       const spot = (t) => this.findBuildSpot(s.id, t);
-      const h = spot('house'); if (h) this.addBuilding('house', h.x, h.y, s.id, true);
-      const w = spot('woodcutter'); if (w) this.addBuilding('woodcutter', w.x, w.y, s.id, true);
-      const f = spot('farm'); if (f) this.addBuilding('farm', f.x, f.y, s.id, true);
+      // a kingdom, not a lone castle: every side starts with a small village
+      // around its keep, so the frame reads as a living settlement from turn one
+      const start = ['house', 'house', 'house', 'market', 'woodcutter', 'quarry', 'farm', 'farm', 'storage', 'mill'];
+      for (const t of start) { const sp = spot(t); if (sp) this.addBuilding(t, sp.x, sp.y, s.id, true); }
       for (let i = 0; i < 4; i++) this.spawnUnit('peasant', s.id, bx + 2 + (i % 2), by + 3 + Math.floor(i / 2));
     }
     this.waterCount = 0;
