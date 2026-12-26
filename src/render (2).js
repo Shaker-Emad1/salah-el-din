@@ -11,8 +11,9 @@ import { Art, drawBuildingSprite, drawNatureSprite, drawVillager, drawUnitIdleAr
 const CH = 8; // tiles per terrain chunk
 
 // land biome ramp: pale sand -> dark sand -> gravel desert -> dry valley -> river green
+// measured against the reference render: ground #f0bd7c, light #f9c383, shade #a8805c
 const BIO_STOPS = [
-  [255, 243, 214], [216, 178, 128], [178, 174, 160], [150, 116, 82], [146, 168, 106]
+  [255, 205, 148], [248, 192, 130], [242, 184, 122], [228, 170, 114], [160, 168, 112]
 ];
 const BIO_LUT = (() => {
   const out = [];
@@ -87,6 +88,50 @@ export class Renderer {
     this.w = w; this.h = h;
     this.baseZoom = clamp(Math.min(w / 700, h / 320), 0.55, 2.2);
     if (!this.userZoomed) this.cam.zoom = this.baseZoom;
+    if (this.bandBottom) this.bandBottom = h;
+  }
+
+  // frame my whole castle inside the playable band (between the two bars),
+  // so the keep tower is never cut by the resource bar and nothing spills off
+  // the sides. Called whenever the bars are measured or the window resizes.
+  fitCastle(lift) {
+    const side = this.game.mySide === undefined ? 0 : this.game.mySide;
+    const bs = (this.game.buildings || []).filter(b => b.side === side);
+    if (!bs.length) return;
+    // frame the castle itself: the keep, its walls and the courtyard. Distant
+    // farms and huts may fall outside the frame; the fortress must not shrink
+    // every time the village grows.
+    const keep = bs.find(b => b.type === 'keep') || bs[0];
+    const kcx = keep.gx + (keep.size || 1) / 2, kcy = keep.gy + (keep.size || 1) / 2;
+    // the fortress is the keep building itself (a 5x5 footprint that draws its
+    // own curtain wall, gatehouse and yard), so frame that and leave the village out
+    const core = [keep];
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const b of core) {
+      const s = b.size || 1;
+      for (const [gx, gy] of [[b.gx, b.gy], [b.gx + s, b.gy], [b.gx, b.gy + s], [b.gx + s, b.gy + s]]) {
+        const p = isoToScreen(gx, gy);
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    }
+    minY -= 8;                                    // a little air over the tower finial                                   // headroom for the keep tower above the far corner
+    const top = this.bandTop || 0;
+    const bot = this.bandBottom || this.h;
+    const availH = Math.max(140, bot - top);
+    const m = 4;
+    const z = Math.min((this.w - m * 2) / Math.max(1, maxX - minX),
+                       (availH - 52) / Math.max(1, maxY - minY));   // clear air under the resource bar and over the build bar
+    // frame close: the reference look is a big gate and towers with the wall
+    // running off the edges, not the whole fortress shrunk into the band
+    this.cam.zoom = clamp(z * 1.95, 0.35, 4.0);
+    this.cam.x = (minX + maxX) / 2;
+    this.cam.y = (minY + maxY) / 2 - (lift || 0) * availH / this.cam.zoom;
+    this.cam.y -= 34 / this.cam.zoom;   // keep the tower's finial clear of the resource bar
+    this.shiftY = this.h / 2 - (top + bot) / 2;
+    this.clampCam();
   }
 
   centerOn(gx, gy) {
@@ -461,8 +506,10 @@ export class Renderer {
       const oimg = og.createImageData(ow, oh);
       const od = oimg.data;
       // four real regions with a crisp but noisy border, not a soft wash
-      const bands = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
-      const WET = [116, 92, 62];
+      // the four ground bands, measured off the reference render:
+      // lit sand #f9c383 / body #f0bd7c / gravel #ce9e6e / shade #a8805c
+      const bands = [[255, 238, 172], [255, 230, 164], [255, 212, 150], [232, 180, 126]];
+      const WET = [126, 96, 60];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
         x = x < 0 ? 0 : x >= W ? W - 1 : x;
@@ -530,17 +577,17 @@ export class Renderer {
             if (gr(gx >> 1, gy >> 1) > 0.94) dr -= 12;   // same grit as the darker sand
           } else if (k === 1) {                       // mid sand: grit
             dr = (gr(gx, gy) - 0.5) * 15;
-            if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 13;
+            if (gr(gx >> 1, gy >> 1) > 0.93) dr -= 8;
           } else if (k === 2) {
             // ground tone only: the stone pieces themselves are drawn as shapes in
             // drawGroundDetail, where they stay crisp at any zoom
             dr = (gr(gx, gy) - 0.5) * 15;
-            if (gr(gx >> 1, gy >> 1) > 0.90) dr -= 13;
+            if (gr(gx >> 1, gy >> 1) > 0.90) dr -= 8;
           } else {                                    // dark: heavy grit
-            dr = (gr(gx, gy) - 0.5) * 23;
-            if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 15;
+            dr = (gr(gx, gy) - 0.5) * 14;
+            if (gr(gx >> 1, gy >> 1) > 0.88) dr -= 9;
           }
-          if (inBorder && gr(gx, gy) > 0.88) dr -= 18;  // a few loose stones on the seam
+          if (inBorder && gr(gx, gy) > 0.88) dr -= 11;  // a few loose stones on the seam
           r0 += dr; g0 += dr * 0.92; b0 += dr * 0.80;
 
 
@@ -992,6 +1039,21 @@ export class Renderer {
 
     this.drawTerrain(ctx);
 
+    // warm low sun over the ground: sunlit sand from the upper left, a deeper
+    // warm shade toward the lower right, so the flat sand gains depth without
+    // costing a single draw call
+    {
+      const g = ctx.createLinearGradient(0, 0, this.canvas.width * 0.85, this.canvas.height * 1.1);
+      g.addColorStop(0, 'rgba(255,226,168,0.12)');
+      g.addColorStop(0.45, 'rgba(255,208,142,0.03)');
+      g.addColorStop(1, 'rgba(150,96,48,0.05)');
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.restore();
+    }
+
     // world-space draw list
     const list = [];
     const vw = this.w / this.cam.zoom, vh = this.h / this.cam.zoom;
@@ -1197,18 +1259,32 @@ export class Renderer {
 
     // vignette / grade
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const g2 = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.78);
+    // vignette: warm and shallow. A cold, heavy vignette was dragging the sand
+    // down to mud; the reference is bright to the corners.
+    const g2 = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.55, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.92);
     g2.addColorStop(0, 'rgba(0,0,0,0)');
-    g2.addColorStop(1, 'rgba(10,6,2,.42)');
+    g2.addColorStop(1, 'rgba(96,54,20,.05)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, this.w, this.h);
-    // warm sunlight wash
+    // sunlight: warm at both ends, no cold blue in the shade
     const g3 = ctx.createLinearGradient(0, 0, this.w, this.h);
-    g3.addColorStop(0, 'rgba(255,214,140,.10)');
-    g3.addColorStop(0.5, 'rgba(255,200,120,0)');
-    g3.addColorStop(1, 'rgba(40,30,80,.10)');
+    g3.addColorStop(0, 'rgba(255,224,164,.14)');
+    g3.addColorStop(0.55, 'rgba(255,205,130,.05)');
+    g3.addColorStop(1, 'rgba(150,96,44,.03)');
     ctx.fillStyle = g3;
     ctx.fillRect(0, 0, this.w, this.h);
+    // final grade: lift the sand to the reference gold (#f0bd7c) without
+    // clipping the sandstone walls
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = '#ffd3a2';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#e2b378';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
   }
 
   // ---------------- minimap ----------------
@@ -1230,7 +1306,7 @@ export class Renderer {
     // the same four region colours the ground itself is painted with, so the map
     // shows the world the player is standing in instead of an invented green
     const BANDS = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
-    const WET = [116, 92, 62];
+    const WET = [126, 96, 60];
     const WATER = [44, 92, 110];
     const bf = this.bioField();
     const FALLBACK = {
