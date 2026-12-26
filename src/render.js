@@ -93,12 +93,20 @@ export class Renderer {
   // frame my whole castle inside the playable band (between the two bars),
   // so the keep tower is never cut by the resource bar and nothing spills off
   // the sides. Called whenever the bars are measured or the window resizes.
-  fitCastle() {
+  fitCastle(lift) {
     const side = this.game.mySide === undefined ? 0 : this.game.mySide;
     const bs = (this.game.buildings || []).filter(b => b.side === side);
     if (!bs.length) return;
+    // frame the castle itself: the keep, its walls and the courtyard. Distant
+    // farms and huts may fall outside the frame; the fortress must not shrink
+    // every time the village grows.
+    const keep = bs.find(b => b.type === 'keep') || bs[0];
+    const kcx = keep.gx + (keep.size || 1) / 2, kcy = keep.gy + (keep.size || 1) / 2;
+    // the fortress is the keep building itself (a 5x5 footprint that draws its
+    // own curtain wall, gatehouse and yard), so frame that and leave the village out
+    const core = [keep];
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-    for (const b of bs) {
+    for (const b of core) {
       const s = b.size || 1;
       for (const [gx, gy] of [[b.gx, b.gy], [b.gx + s, b.gy], [b.gx, b.gy + s], [b.gx + s, b.gy + s]]) {
         const p = isoToScreen(gx, gy);
@@ -108,16 +116,17 @@ export class Renderer {
         if (p.y > maxY) maxY = p.y;
       }
     }
-    minY -= 60;                                   // headroom for the keep tower above the far corner
+    minY -= 8;                                    // a little air over the tower finial                                   // headroom for the keep tower above the far corner
     const top = this.bandTop || 0;
     const bot = this.bandBottom || this.h;
     const availH = Math.max(140, bot - top);
-    const m = 14;
+    const m = 4;
     const z = Math.min((this.w - m * 2) / Math.max(1, maxX - minX),
-                       (availH - m * 2) / Math.max(1, maxY - minY));
+                       (availH - 52) / Math.max(1, maxY - minY));   // clear air under the resource bar and over the build bar
     this.cam.zoom = clamp(z, 0.35, 2.2);
     this.cam.x = (minX + maxX) / 2;
-    this.cam.y = (minY + maxY) / 2;
+    this.cam.y = (minY + maxY) / 2 - (lift || 0) * availH / this.cam.zoom;
+    this.cam.y -= 3 / this.cam.zoom;
     this.shiftY = this.h / 2 - (top + bot) / 2;
     this.clampCam();
   }

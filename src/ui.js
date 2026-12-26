@@ -533,7 +533,7 @@ export class UI {
       this.r.bandTop = th + 6;
       this.r.bandBottom = window.innerHeight - bh - 6;
       this.r.shiftY = window.innerHeight / 2 - (this.r.bandTop + this.r.bandBottom) / 2;
-      if (!this.r.userZoomed) this.r.fitCastle();
+      if (!this.r.userZoomed) this.r.fitCastle(document.body.classList.contains('playing') ? 0 : 0.04);
       const hint = document.getElementById('buildhint');
       if (hint) hint.style.bottom = Math.round(bh + 14) + 'px';
     }
