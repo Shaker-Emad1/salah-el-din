@@ -516,6 +516,10 @@ export class UI {
     // match the backing store to the pixels actually on screen, so the map is
     // not drawn at one size and then resampled to another (which is what made
     // it look washed out on a phone)
+    // the bottom bar sits over the canvas: tell the camera, so the scene centres in
+    // the part of the screen the player can actually see
+    const bar = document.getElementById('buildbar');
+    if (bar) this.r.shiftY = bar.getBoundingClientRect().height * 0.5;
     const mmc = this.el.minimap;
     const px = Math.max(96, Math.round((mmc.clientWidth || 104) * Math.min(window.devicePixelRatio || 1, 2)));
     if (mmc.width !== px) { mmc.width = px; mmc.height = px; }
