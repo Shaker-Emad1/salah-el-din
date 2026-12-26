@@ -320,6 +320,34 @@ export function drawBuilding(ctx, b, time, opt = {}) {
         return true;
       };
 
+      // the yard floor first: the same sand as the open desert, trodden a shade
+      // darker, with the curtain wall's shade along its inner edge. Without it the
+      // courtyard is a flat pale diamond and the castle reads as a model on a plate.
+      {
+        const q = [P(0.85, 0.85), P(S - 0.85, 0.85), P(S - 0.85, S - 0.85), P(0.85, S - 0.85)];
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(q[0][0], q[0][1]);
+        for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = 'rgba(186,152,106,.78)';
+        ctx.fill();
+        if (Assets.pat && Assets.pat.dirt) {
+          ctx.globalAlpha = 0.46; ctx.fillStyle = Assets.pat.dirt; ctx.fill(); ctx.globalAlpha = 1;
+        }
+        if (Assets.pat && Assets.pat.stone) {
+          ctx.globalAlpha = 0.10; ctx.fillStyle = Assets.pat.stone; ctx.fill(); ctx.globalAlpha = 1;
+        }
+        // shade pooling inside the walls
+        const c0 = P(S / 2, S / 2);
+        const rg = ctx.createRadialGradient(c0[0], c0[1], TILE_W * 0.6, c0[0], c0[1], TILE_W * 2.1);
+        rg.addColorStop(0, 'rgba(60,40,22,0)');
+        rg.addColorStop(1, 'rgba(48,30,16,.44)');
+        ctx.fillStyle = rg; ctx.fill();
+        ctx.restore();
+      }
+
       const WALL_W = TILE_W * 0.87;   // the stone body is one tile of run (plus a hair), so merlons stay in phase
       const g0 = (S >> 1) - 1, g1 = S >> 1;   // the two gate tiles on the SE run
 
