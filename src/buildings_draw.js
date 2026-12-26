@@ -348,7 +348,8 @@ export function drawBuilding(ctx, b, time, opt = {}) {
         ctx.restore();
       }
 
-      const WALL_W = TILE_W * 0.87;   // the stone body is one tile of run (plus a hair), so merlons stay in phase
+      const WALL_W = TILE_W * 0.96;   // the stone body is one tile of run, so merlons stay in phase
+      const WALL_SY = 1.20;           // a little taller than the painted piece: a barrier, not a railing
       const g0 = (S >> 1) - 1, g1 = S >> 1;   // the two gate tiles on the SE run
 
       // one curtain-wall run along a grid line; a short pier at each end closes
@@ -360,7 +361,7 @@ export function drawBuilding(ctx, b, time, opt = {}) {
           const u = t / len;
           const gx = x0 + (x1 - x0) * u, gy = y0 + (y1 - y0) * u;
           if (skip && skip(gx, gy)) continue;
-          put('w1-wall-intact', gx, gy, WALL_W, { mirror });
+          put('w1-wall-intact', gx, gy, WALL_W, { mirror, sy: WALL_SY });
         }
       };
 
