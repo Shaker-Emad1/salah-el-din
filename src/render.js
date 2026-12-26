@@ -72,6 +72,7 @@ export class Renderer {
   setQuality(q) {
     this.quality = q;
     this.resize();
+    this.shiftY = 0;         // half the height of the bottom bar, in CSS px
     this.clampCam();
     if (this.game && this.game.terrainVersion !== undefined) this.lastTV = -1;
   }
@@ -111,7 +112,7 @@ export class Renderer {
   screenToWorld(px, py) {
     const z = this.cam.zoom;
     const wx = (px - this.w / 2) / z + this.cam.x;
-    const wy = (py - this.h / 2) / z + this.cam.y;
+    const wy = (py - (this.h / 2 - this.shiftY)) / z + this.cam.y;
     return screenToIso(wx, wy);
   }
 
@@ -931,7 +932,7 @@ export class Renderer {
     }
     const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
     const tt0 = this._t || 0;
-    const DEEP = [15, 44, 57], SHAL = [104, 166, 158], FOAM = [238, 242, 228];
+    const DEEP = [15, 44, 57], SHAL = [104, 166, 158], FOAM = [244, 234, 210];
     for (let y = 0; y < qh; y++) {
       for (let x = 0; x < qw; x++) {
         const i = y * qw + x;
@@ -951,12 +952,14 @@ export class Renderer {
         let b2c = DEEP[2] + (SHAL[2] - DEEP[2]) * k + swell * 0.7 + gr2;
         // foam: width, strength and continuity all vary along the shore, and the outer
         // edge fades out, so it never becomes an outline drawn round the water
-        const fw = 9 + 17 * gr(Math.floor(wx2 / 34), Math.floor(wy2 / 34));
+        const fw = 3 + 9 * gr(Math.floor(wx2 / 34), Math.floor(wy2 / 34));
         if (d < fw) {
-          const fade = 1 - d / fw;
-          const patch = gr(Math.floor(wx2 / 72) + 7, Math.floor(wy2 / 72));
-          const spk = gr(Math.floor(wx2 / 2.6), Math.floor(wy2 / 2.6));
-          const amt = 0.9 * fade * fade * (patch > 0.34 ? 1 : 0.22) * (spk > 0.30 ? 1 : 0.55);
+          // a soft crest a little inside the bank, fading out both ways, so the line
+          // never ends on a hard cut
+          const fade = Math.max(0, 1 - Math.abs(d - fw * 0.45) / (fw * 0.62));
+          const patch = gr(Math.floor(wx2 / 96) + 7, Math.floor(wy2 / 96));
+          const spk = gr(Math.floor(wx2 / 3.4), Math.floor(wy2 / 3.4));
+          const amt = 0.5 * fade * fade * (patch > 0.52 ? 1 : 0.05) * (spk > 0.44 ? 1 : 0.3);
           r += (FOAM[0] - r) * amt; g2c += (FOAM[1] - g2c) * amt; b2c += (FOAM[2] - b2c) * amt;
         }
         wd[o] = r; wd[o + 1] = g2c; wd[o + 2] = b2c;
@@ -985,7 +988,7 @@ export class Renderer {
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(z, 0, 0, z,
       this.canvas.width / 2 - this.cam.x * z,
-      this.canvas.height / 2 - this.cam.y * z);
+      this.canvas.height / 2 - this.cam.y * z - this.shiftY * this.dpr);
 
     this.drawTerrain(ctx);
 
@@ -1171,7 +1174,7 @@ export class Renderer {
       ctx.fillStyle = this._vig; ctx.fillRect(0, 0, CW, CH);
       ctx.setTransform(z, 0, 0, z,
         this.canvas.width / 2 - this.cam.x * z,
-        this.canvas.height / 2 - this.cam.y * z);
+        this.canvas.height / 2 - this.cam.y * z - this.shiftY * this.dpr);
     }
 
     // smoke from houses
