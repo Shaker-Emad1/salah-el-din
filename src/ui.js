@@ -494,6 +494,13 @@ export class UI {
   }
 
   hint(key, msg) {
+    // a hint is a nudge, not furniture: it retires by itself so it never sits on
+    // the castle while the player is looking at it
+    clearTimeout(this._hintT);
+    this._hintT = setTimeout(() => {
+      const h = document.getElementById('buildhint');
+      if (h) h.classList.add('gone');
+    }, 6500);
     if (this.hintsShown[key]) return;
     this.hintsShown[key] = true;
     this.toast(msg);
@@ -519,7 +526,12 @@ export class UI {
     // the bottom bar sits over the canvas: tell the camera, so the scene centres in
     // the part of the screen the player can actually see
     const bar = document.getElementById('buildbar');
-    if (bar) this.r.shiftY = bar.getBoundingClientRect().height * 0.5;
+    if (bar) {
+      const bh = bar.getBoundingClientRect().height;
+      this.r.shiftY = bh * 0.7;
+      const hint = document.getElementById('buildhint');
+      if (hint) hint.style.bottom = Math.round(bh + 14) + 'px';
+    }
     const mmc = this.el.minimap;
     const px = Math.max(96, Math.round((mmc.clientWidth || 104) * Math.min(window.devicePixelRatio || 1, 2)));
     if (mmc.width !== px) { mmc.width = px; mmc.height = px; }
