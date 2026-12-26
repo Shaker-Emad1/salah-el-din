@@ -4,6 +4,7 @@
 import { TILE_W, TILE_H, Assets, clamp } from './util.js';
 import { diamond, poly, drawFlames } from './sprites.js';
 import { Art, drawSpriteAt } from './artsprites.js';
+import { drawProceduralBuilding } from './art.js';
 
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -287,6 +288,10 @@ function prism(ctx, quad, h, top, side, dy = 0, o = {}) {
   ctx.closePath(); ctx.stroke();
 }
 
+// every type the procedural art set can draw on its own
+export const PROC_TYPES = new Set(['house', 'woodcutter', 'farm', 'quarry', 'mill',
+  'storage', 'market', 'barracks', 'chapel', 'wall', 'gate', 'tower']);
+
 export function drawBuilding(ctx, b, time, opt = {}) {
   const s = b.size;
   const cx = b.cx, cy = b.cy;
@@ -295,8 +300,14 @@ export function drawBuilding(ctx, b, time, opt = {}) {
   const done = b.done !== false;
   const flash = b.hitFlash || 0;
 
-  // the castle carries its own painted shadows in the sprite set; the code
-  // ellipse under it read as a grey plate that did not match the building
+  // every village building is drawn by the procedural art set now: stone by
+  // stone, one sun, a hard cast shadow.
+  if (!opt.icon && t !== 'keep' && drawProceduralBuilding(ctx, t, cx, cy, s)) {
+    if (!done) drawConstruction(ctx, b, time, cx, cy);
+    else if (b.hp < b.maxHp) drawHpBar(ctx, b, cx, cy, s);
+    return;
+  }
+
   if (!opt.icon) shadow(ctx, cx, cy, s, s);
 
   if (!done) {
