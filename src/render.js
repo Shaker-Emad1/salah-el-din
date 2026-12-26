@@ -84,7 +84,7 @@ export class Renderer {
     c.style.width = w + 'px';
     c.style.height = h + 'px';
     this.w = w; this.h = h;
-    this.baseZoom = clamp(Math.min(w / 1340, h / 620), 0.42, 1.1);
+    this.baseZoom = clamp(Math.min(w / 700, h / 320), 0.55, 2.2);
     if (!this.userZoomed) this.cam.zoom = this.baseZoom;
   }
 
@@ -698,8 +698,8 @@ export class Renderer {
           // buried in the dust. Six equal hexagons on a lattice is what made the old
           // version read as the map's own grid.
           const patch = hash(Math.floor(sx / 210) + 7, Math.floor(sy / 210), 51);
-          if (patch > 0.30) {
-            const nP = 1 + Math.floor(r2 * 3);
+          if (patch > 0.44) {
+            const nP = 1 + Math.floor(r2 * 2);
             const gx2 = sx + (hash(cx, cy, 52) - 0.5) * cell * 0.55;
             const gy2 = sy + (hash(cx, cy, 53) - 0.5) * cell * 0.55;
             for (let i = 0; i < nP; i++) {
@@ -707,15 +707,16 @@ export class Renderer {
               const bx2 = gx2 + (hx - 0.5) * cell * 0.58, by2 = gy2 + (hy - 0.5) * cell * 0.58;
               const sz = hash(i * 3 + cx, cy + i, 23);
               // mostly gravel, the odd proper boulder
-              const rr = sz > 0.90 ? 9 + sz * 13 : 2.0 + Math.pow(sz, 2.6) * 9.5;
+              const rr = sz > 0.93 ? 8 + sz * 11 : 1.8 + Math.pow(sz, 3.0) * 7.5;
               const kind = hash(cx + i * 17, cy + i * 5, 25);
               const verts = kind < 0.30 ? 4 : kind < 0.58 ? 5 : kind < 0.78 ? 6 : kind < 0.92 ? 7 : 8;
               const rot = hash(cx + i, cy * 3, 26) * 6.28;
               const flat = 0.42 + hash(cx, cy + i, 27) * 0.42;
               const tone = hash(cx * 2 + i, cy * 2, 28);
-              const body = tone > 0.74 ? 'rgba(198,188,166,.80)'
-                : tone > 0.36 ? 'rgba(146,131,108,.86)'
-                  : 'rgba(92,82,66,.82)';
+              // dust colours, not grey: a stone lying in this sand picks up the sand
+              const body = tone > 0.78 ? 'rgba(178,162,132,.55)'
+                : tone > 0.40 ? 'rgba(130,113,88,.62)'
+                  : 'rgba(84,72,54,.72)';
               const buried = tone < 0.20;
               const pts = [];
               for (let k = 0; k < verts; k++) {
@@ -735,17 +736,17 @@ export class Renderer {
                 if (k === 0) ctx.moveTo(pts[k][0], pts[k][1]); else ctx.lineTo(pts[k][0], pts[k][1]);
               }
               ctx.closePath();
-              ctx.globalAlpha = buried ? 0.55 : 1;
+              ctx.globalAlpha = buried ? 0.45 : 1;
               ctx.fillStyle = body; ctx.fill();
               if (!buried) {
-                ctx.strokeStyle = 'rgba(48,40,28,.42)'; ctx.lineWidth = 1.1; ctx.stroke();
+                ctx.strokeStyle = 'rgba(48,40,28,.24)'; ctx.lineWidth = 1.0; ctx.stroke();
                 // lit top edge, from the shape's own top point so it never reads as a cap
                 let top = pts[0];
                 for (const q of pts) if (q[1] < top[1]) top = q;
                 ctx.beginPath();
                 ctx.moveTo(bx2 - rr * 0.55, by2 - rr * flat * 0.18);
                 ctx.quadraticCurveTo(top[0], top[1] - rr * 0.06, bx2 + rr * 0.55, by2 - rr * flat * 0.18);
-                ctx.strokeStyle = 'rgba(238,232,214,.24)'; ctx.lineWidth = 1.4; ctx.stroke();
+                ctx.strokeStyle = 'rgba(238,228,204,.18)'; ctx.lineWidth = 1.2; ctx.stroke();
               }
               ctx.globalAlpha = 1;
             }
@@ -849,8 +850,8 @@ export class Renderer {
     // a hard shore: only enough blur to round the diamond corners, then the alpha
     // ramp is saturated by drawing the layer onto itself, which pulls the visible
     // edge down to a few pixels instead of a fog bank
-    const roundBlur = Math.min(4.5, Math.max(1.2, tileScreen * 0.05));
-    const sBlur = Math.min(7, Math.max(2.5, tileScreen * 0.10));
+    const roundBlur = Math.min(26, Math.max(2.5, tileScreen * 0.17));
+    const sBlur = Math.min(34, Math.max(4, tileScreen * 0.30));
     const bg = layer('_wb');
     bg.filter = `blur(${roundBlur.toFixed(1)}px)`; bg.drawImage(mask, 0, 0);
     bg.filter = 'none';
@@ -930,7 +931,7 @@ export class Renderer {
     }
     const gr = (ix, iy) => tbl[((iy & 255) << 8) | (ix & 255)];
     const tt0 = this._t || 0;
-    const DEEP = [22, 58, 66], SHAL = [72, 132, 134], FOAM = [232, 238, 224];
+    const DEEP = [15, 44, 57], SHAL = [104, 166, 158], FOAM = [238, 242, 228];
     for (let y = 0; y < qh; y++) {
       for (let x = 0; x < qw; x++) {
         const i = y * qw + x;
@@ -939,7 +940,7 @@ export class Renderer {
         const o = i * 4;
         if (a < 8) { wd[o + 3] = 0; continue; }
         const d = dist[i];
-        const t = Math.max(0, Math.min(1, d / 64));
+        const t = Math.max(0, Math.min(1, d / 150));
         const k = t * t * (3 - 2 * t);
         const wx2 = (x0 + mx - ox) / z, wy2 = (y0 + my - oy) / z;
         // one slow swell crossing the body, plus a little grain
@@ -950,12 +951,12 @@ export class Renderer {
         let b2c = DEEP[2] + (SHAL[2] - DEEP[2]) * k + swell * 0.7 + gr2;
         // foam: width, strength and continuity all vary along the shore, and the outer
         // edge fades out, so it never becomes an outline drawn round the water
-        const fw = 2.5 + 6 * gr(Math.floor(wx2 / 34), Math.floor(wy2 / 34));
+        const fw = 9 + 17 * gr(Math.floor(wx2 / 34), Math.floor(wy2 / 34));
         if (d < fw) {
           const fade = 1 - d / fw;
           const patch = gr(Math.floor(wx2 / 72) + 7, Math.floor(wy2 / 72));
           const spk = gr(Math.floor(wx2 / 2.6), Math.floor(wy2 / 2.6));
-          const amt = 0.5 * fade * fade * (patch > 0.42 ? 1 : 0.18) * (spk > 0.38 ? 1 : 0.5);
+          const amt = 0.9 * fade * fade * (patch > 0.34 ? 1 : 0.22) * (spk > 0.30 ? 1 : 0.55);
           r += (FOAM[0] - r) * amt; g2c += (FOAM[1] - g2c) * amt; b2c += (FOAM[2] - b2c) * amt;
         }
         wd[o] = r; wd[o + 1] = g2c; wd[o + 2] = b2c;

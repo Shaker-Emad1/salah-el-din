@@ -358,9 +358,30 @@ export class Game {
         }
       }
     };
-    put(T.TREE, 360, 36, 3.6, 60);
-    put(T.ROCK, 160, 22, 2.8, 50);
-    put(T.BUSH, 130, 22, 2.6, 40);
+    // scatter the whole map, not just the green patches: most of this world is open
+    // sand, and leaving it bare made the desert read as an unfinished map
+    const putAny = (type, count, clumps, spread, amt, sandChance) => {
+      for (let c = 0; c < clumps; c++) {
+        const bx = rng.int(2, W - 3), by = rng.int(2, H - 3);
+        for (let k = 0; k < count / clumps; k++) {
+          const x = clamp(bx + Math.round(rng.range(-spread, spread)), 1, W - 2);
+          const y = clamp(by + Math.round(rng.range(-spread, spread)), 1, H - 2);
+          const i = y * W + x;
+          const t0 = this.terrain[i];
+          if (t0 !== T.GRASS && t0 !== T.DIRT && !(t0 === T.SAND && rng.next() < sandChance)) continue;
+          if (this.nearBase(x, y, 5)) continue;
+          this.terrain[i] = type;
+          this.amount[i] = amt;
+        }
+      }
+    };
+    put(T.TREE, 520, 44, 3.6, 60);
+    put(T.ROCK, 260, 30, 2.8, 50);
+    put(T.BUSH, 260, 30, 2.6, 40);
+    // the open sand: dry scrub in clumps, loose stone, the odd lone palm
+    putAny(T.BUSH, 2300, 150, 3.2, 40, 0.72);
+    putAny(T.ROCK, 1500, 105, 2.8, 50, 0.62);
+    putAny(T.TREE, 820, 58, 2.4, 60, 0.45);
 
     // ---- dirt roads between the kingdoms, so travel has a shape ----
     {
