@@ -12,7 +12,7 @@ const CH = 8; // tiles per terrain chunk
 
 // land biome ramp: pale sand -> dark sand -> gravel desert -> dry valley -> river green
 const BIO_STOPS = [
-  [255, 243, 214], [216, 178, 128], [178, 174, 160], [150, 116, 82], [146, 168, 106]
+  [238, 206, 156], [208, 166, 112], [180, 144, 100], [150, 110, 70], [140, 156, 96]
 ];
 const BIO_LUT = (() => {
   const out = [];
@@ -123,10 +123,12 @@ export class Renderer {
     const m = 4;
     const z = Math.min((this.w - m * 2) / Math.max(1, maxX - minX),
                        (availH - 52) / Math.max(1, maxY - minY));   // clear air under the resource bar and over the build bar
-    this.cam.zoom = clamp(z, 0.35, 2.2);
+    // frame close: the reference look is a big gate and towers with the wall
+    // running off the edges, not the whole fortress shrunk into the band
+    this.cam.zoom = clamp(z * 1.42, 0.35, 3.0);
     this.cam.x = (minX + maxX) / 2;
     this.cam.y = (minY + maxY) / 2 - (lift || 0) * availH / this.cam.zoom;
-    this.cam.y -= 3 / this.cam.zoom;
+    this.cam.y -= 34 / this.cam.zoom;   // keep the tower's finial clear of the resource bar
     this.shiftY = this.h / 2 - (top + bot) / 2;
     this.clampCam();
   }
@@ -504,7 +506,7 @@ export class Renderer {
       const od = oimg.data;
       // four real regions with a crisp but noisy border, not a soft wash
       const bands = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
-      const WET = [116, 92, 62];
+      const WET = [126, 96, 60];
       const W = bf.W, H = bf.H, F = bf.F, G = bf.G, LAND = bf.land;
       const at = (A, x, y) => {
         x = x < 0 ? 0 : x >= W ? W - 1 : x;
@@ -1034,6 +1036,21 @@ export class Renderer {
 
     this.drawTerrain(ctx);
 
+    // warm low sun over the ground: sunlit sand from the upper left, a deeper
+    // warm shade toward the lower right, so the flat sand gains depth without
+    // costing a single draw call
+    {
+      const g = ctx.createLinearGradient(0, 0, this.canvas.width * 0.85, this.canvas.height * 1.1);
+      g.addColorStop(0, 'rgba(255,230,178,0.10)');
+      g.addColorStop(0.45, 'rgba(255,208,142,0.03)');
+      g.addColorStop(1, 'rgba(92,54,24,0.09)');
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.restore();
+    }
+
     // world-space draw list
     const list = [];
     const vw = this.w / this.cam.zoom, vh = this.h / this.cam.zoom;
@@ -1272,7 +1289,7 @@ export class Renderer {
     // the same four region colours the ground itself is painted with, so the map
     // shows the world the player is standing in instead of an invented green
     const BANDS = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
-    const WET = [116, 92, 62];
+    const WET = [126, 96, 60];
     const WATER = [44, 92, 110];
     const bf = this.bioField();
     const FALLBACK = {

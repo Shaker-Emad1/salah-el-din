@@ -352,7 +352,7 @@ export class Game {
           const y = clamp(by + Math.round(rng.range(-spread, spread)), 1, H - 2);
           const i = y * W + x;
           if (this.terrain[i] !== T.GRASS && this.terrain[i] !== T.DIRT) continue;
-          if (this.nearBase(x, y, 5)) continue;
+          if (this.nearBase(x, y, 3)) continue;
           this.terrain[i] = type;
           this.amount[i] = amt;
         }
@@ -369,19 +369,19 @@ export class Game {
           const i = y * W + x;
           const t0 = this.terrain[i];
           if (t0 !== T.GRASS && t0 !== T.DIRT && !(t0 === T.SAND && rng.next() < sandChance)) continue;
-          if (this.nearBase(x, y, 5)) continue;
+          if (this.nearBase(x, y, 3)) continue;
           this.terrain[i] = type;
           this.amount[i] = amt;
         }
       }
     };
-    put(T.TREE, 520, 44, 3.6, 60);
-    put(T.ROCK, 260, 30, 2.8, 50);
-    put(T.BUSH, 260, 30, 2.6, 40);
+    put(T.TREE, 760, 44, 3.8, 60);
+    put(T.ROCK, 380, 30, 2.8, 50);
+    put(T.BUSH, 420, 30, 2.8, 40);
     // the open sand: dry scrub in clumps, loose stone, the odd lone palm
-    putAny(T.BUSH, 2300, 150, 3.2, 40, 0.72);
-    putAny(T.ROCK, 1500, 105, 2.8, 50, 0.62);
-    putAny(T.TREE, 820, 58, 2.4, 60, 0.45);
+    putAny(T.BUSH, 6800, 150, 3.2, 40, 0.90);
+    putAny(T.ROCK, 4200, 105, 2.8, 50, 0.78);
+    putAny(T.TREE, 2900, 58, 2.4, 60, 0.62);
 
     // ---- dirt roads between the kingdoms, so travel has a shape ----
     {
