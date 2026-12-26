@@ -1,6 +1,6 @@
 // صلاح الدين - service worker. Everything the game needs is cached on the
 // first visit, so it opens and plays with no network at all.
-const VERSION = 'salah-v7';
+const VERSION = 'salah-v8';
 const SHELL = [
   "index.html",
   "manifest.webmanifest",
