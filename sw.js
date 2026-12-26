@@ -1,6 +1,6 @@
 // صلاح الدين - service worker. Everything the game needs is cached on the
 // first visit, so it opens and plays with no network at all.
-const VERSION = 'salah-v5';
+const VERSION = 'salah-v6';
 const SHELL = [
   "index.html",
   "manifest.webmanifest",
@@ -84,6 +84,18 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin && !/fonts\.(googleapis|gstatic)\.com$/.test(url.host)) return;
   e.respondWith((async () => {
+    // a page load goes to the network first: otherwise a fresh publish sits behind
+    // the cached shell and the player keeps seeing last week's build
+    if (req.mode === 'navigate') {
+      try {
+        const r = await fetch(req);
+        if (r && r.ok) { caches.open(VERSION).then((c) => c.put(req, r.clone())); return r; }
+      } catch (err) {
+        const shell = await caches.match('index.html');
+        if (shell) return shell;
+        throw err;
+      }
+    }
     const hit = await caches.match(req);
     if (hit) {
       // refresh in the background, but serve the cached copy first: instant start
