@@ -78,8 +78,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--te
 #buildbar .tabs .tab{width:58px;flex:0 0 auto;height:58px;min-height:0;overflow:hidden;border-radius:12px;border:1px solid var(--edge);background:var(--panel);
   color:var(--muted);font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:2px;line-height:1.05}
-#buildbar .tabs .tab .ti{display:flex;align-items:center;justify-content:center;color:var(--gold);line-height:0;height:24px}
-#buildbar .tabs .tab .ti svg{width:22px;height:22px}
+#buildbar .tabs .tab .ti{display:flex;align-items:center;justify-content:center;color:var(--gold);line-height:0;height:26px}
+#buildbar .tabs .tab .ti svg{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
 #buildbar .tabs .tab.on .ti{color:#fff3cf}
 #buildbar .tabs .tab .tl{font-size:12px;line-height:1.1;font-weight:700}
 #buildbar .tabs .tab.on{background:linear-gradient(180deg,rgba(224,184,98,.3),rgba(224,184,98,.1));color:#fff8e4;
