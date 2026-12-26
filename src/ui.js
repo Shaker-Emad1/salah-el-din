@@ -513,7 +513,13 @@ export class UI {
     this.refreshCosts();
     if (this.selected && this.selected.kind === 'building') this.renderSel();
     if (this.moveMarker) { this.moveMarker.t -= dt * 1.6; if (this.moveMarker.t <= 0) this.moveMarker = null; }
-    this.r.drawMinimap(this.mm, this.el.minimap.width, time);
+    // match the backing store to the pixels actually on screen, so the map is
+    // not drawn at one size and then resampled to another (which is what made
+    // it look washed out on a phone)
+    const mmc = this.el.minimap;
+    const px = Math.max(96, Math.round((mmc.clientWidth || 104) * Math.min(window.devicePixelRatio || 1, 2)));
+    if (mmc.width !== px) { mmc.width = px; mmc.height = px; }
+    this.r.drawMinimap(this.mm, mmc.width, time);
   }
 }
 

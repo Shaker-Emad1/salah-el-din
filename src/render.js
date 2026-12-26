@@ -665,78 +665,90 @@ export class Renderer {
           }
         }
         if (b === 0 || b === 1) {
-          // grit on both sands at the same density: the regions differ in value only.
-          // stones gather in clusters with open ground between them, in mixed sizes
-          const cl = hash(Math.floor(sx / 120) + 2, Math.floor(sy / 120), 41);
-          if (cl > 0.28) {
-            const nS = 2 + Math.floor(r2 * 4);
+          // loose grit: clusters with open ground between them. Half the density it
+          // used to carry - the eye reads even spacing as a grid, and sparse clusters
+          // read as ground.
+          const cl = hash(Math.floor(sx / 150) + 2, Math.floor(sy / 150), 41);
+          if (cl > 0.42) {
+            const nS = 1 + Math.floor(r2 * 3);
             const cxr = sx + (r3 - 0.5) * cell * 0.5, cyr = sy + (r4 - 0.5) * cell * 0.5;
             for (let i = 0; i < nS; i++) {
               const a1 = hash(cx * 3 + i, cy, 6), a2 = hash(cx, cy * 5 + i, 7);
-              const r = 1.0 + Math.pow(hash(i, cx + cy, 8), 2.2) * 7.5;
-              const px = cxr + (a1 - 0.5) * cell * 0.42, py = cyr + (a2 - 0.5) * cell * 0.42;
-              ctx.fillStyle = 'rgba(150,124,90,.17)';
+              const r = 1.0 + Math.pow(hash(i, cx + cy, 8), 3.0) * 8.0;
+              const px = cxr + (a1 - 0.5) * cell * 0.34, py = cyr + (a2 - 0.5) * cell * 0.34;
+              const dark = hash(i, cx * 2, cy) > 0.7;
+              ctx.fillStyle = dark ? 'rgba(126,102,74,.20)' : 'rgba(150,124,90,.15)';
               ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
-              ctx.fillStyle = 'rgba(240,226,196,.20)';
+              ctx.fillStyle = dark ? 'rgba(226,210,182,.10)' : 'rgba(240,226,196,.17)';
               ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.62, 0, 6.3); ctx.fill();
             }
           }
-          if (hash(cx, cy, 42) > 0.86) {
+          if (hash(cx, cy, 42) > 0.93) {
             const px = sx + (hash(cx, cy, 43) - 0.5) * cell, py = sy + (hash(cx, cy, 44) - 0.5) * cell;
             const r = 2 + hash(cx, cy, 45) * 5;
-            ctx.fillStyle = 'rgba(150,124,90,.16)';
+            ctx.fillStyle = 'rgba(150,124,90,.15)';
             ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill();
-            ctx.fillStyle = 'rgba(240,226,196,.18)';
+            ctx.fillStyle = 'rgba(240,226,196,.16)';
             ctx.beginPath(); ctx.arc(px - r * 0.28, py - r * 0.38, r * 0.6, 0, 6.3); ctx.fill();
           }
         } else if (b === 2) {
-          // stone pieces: cut shapes with an edge, a lit top and a shadow under them,
-          // drawn as paths so they keep their edge at every zoom
-          const nP = 1 + Math.floor(r2 * 2);
-          for (let i = 0; i < nP; i++) {
-            const hx = hash(cx * 5 + i, cy * 3, 21), hy = hash(cx + i * 9, cy * 7, 22);
-            const bx2 = sx + (hx - 0.5) * cell * 0.85, by2 = sy + (hy - 0.5) * cell * 0.85;
-            const rr = 4 + Math.pow(hash(i, cx + cy, 23), 1.6) * 13;
-            const verts = 6;
-            ctx.beginPath();
-            for (let k = 0; k <= verts; k++) {
-              const a2 = (k / verts) * 6.2832;
-              const rad = rr * (0.72 + hash(cx + k, cy + i, 24) * 0.5);
-              const px2 = bx2 + Math.cos(a2) * rad, py2 = by2 + Math.sin(a2) * rad * 0.62;
-              if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+          // cut stone: outcrops, not a scatter. A low-frequency mask leaves whole
+          // stretches of ground bare, and where stone does surface it comes in tight
+          // groups of mixed size, shape and tone - some pale, some dark, some almost
+          // buried in the dust. Six equal hexagons on a lattice is what made the old
+          // version read as the map's own grid.
+          const patch = hash(Math.floor(sx / 210) + 7, Math.floor(sy / 210), 51);
+          if (patch > 0.30) {
+            const nP = 1 + Math.floor(r2 * 3);
+            const gx2 = sx + (hash(cx, cy, 52) - 0.5) * cell * 0.55;
+            const gy2 = sy + (hash(cx, cy, 53) - 0.5) * cell * 0.55;
+            for (let i = 0; i < nP; i++) {
+              const hx = hash(cx * 5 + i, cy * 3, 21), hy = hash(cx + i * 9, cy * 7, 22);
+              const bx2 = gx2 + (hx - 0.5) * cell * 0.58, by2 = gy2 + (hy - 0.5) * cell * 0.58;
+              const sz = hash(i * 3 + cx, cy + i, 23);
+              // mostly gravel, the odd proper boulder
+              const rr = sz > 0.90 ? 9 + sz * 13 : 2.0 + Math.pow(sz, 2.6) * 9.5;
+              const kind = hash(cx + i * 17, cy + i * 5, 25);
+              const verts = kind < 0.30 ? 4 : kind < 0.58 ? 5 : kind < 0.78 ? 6 : kind < 0.92 ? 7 : 8;
+              const rot = hash(cx + i, cy * 3, 26) * 6.28;
+              const flat = 0.42 + hash(cx, cy + i, 27) * 0.42;
+              const tone = hash(cx * 2 + i, cy * 2, 28);
+              const body = tone > 0.74 ? 'rgba(198,188,166,.80)'
+                : tone > 0.36 ? 'rgba(146,131,108,.86)'
+                  : 'rgba(92,82,66,.82)';
+              const buried = tone < 0.20;
+              const pts = [];
+              for (let k = 0; k < verts; k++) {
+                const a2 = rot + (k / verts) * 6.2832;
+                const rad = rr * (0.62 + hash(cx + k, cy + i, 24) * 0.66);
+                pts.push([bx2 + Math.cos(a2) * rad, by2 + Math.sin(a2) * rad * flat]);
+              }
+              // contact shadow only under the pieces that actually stand up
+              if (rr > 7 && !buried) {
+                ctx.fillStyle = 'rgba(52,42,28,.20)';
+                ctx.beginPath();
+                ctx.ellipse(bx2 + rr * 0.10, by2 + rr * 0.34, rr * 0.95, rr * 0.40, 0, 0, 6.3);
+                ctx.fill();
+              }
+              ctx.beginPath();
+              for (let k = 0; k < pts.length; k++) {
+                if (k === 0) ctx.moveTo(pts[k][0], pts[k][1]); else ctx.lineTo(pts[k][0], pts[k][1]);
+              }
+              ctx.closePath();
+              ctx.globalAlpha = buried ? 0.55 : 1;
+              ctx.fillStyle = body; ctx.fill();
+              if (!buried) {
+                ctx.strokeStyle = 'rgba(48,40,28,.42)'; ctx.lineWidth = 1.1; ctx.stroke();
+                // lit top edge, from the shape's own top point so it never reads as a cap
+                let top = pts[0];
+                for (const q of pts) if (q[1] < top[1]) top = q;
+                ctx.beginPath();
+                ctx.moveTo(bx2 - rr * 0.55, by2 - rr * flat * 0.18);
+                ctx.quadraticCurveTo(top[0], top[1] - rr * 0.06, bx2 + rr * 0.55, by2 - rr * flat * 0.18);
+                ctx.strokeStyle = 'rgba(238,232,214,.24)'; ctx.lineWidth = 1.4; ctx.stroke();
+              }
+              ctx.globalAlpha = 1;
             }
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(142,127,104,.92)'; ctx.fill();
-            ctx.strokeStyle = 'rgba(48,40,28,.55)'; ctx.lineWidth = 1.3; ctx.stroke();
-            // lit top edge and a line of shade under the piece
-            ctx.beginPath();
-            ctx.moveTo(bx2 - rr * 0.6, by2 - rr * 0.30);
-            ctx.quadraticCurveTo(bx2, by2 - rr * 0.52, bx2 + rr * 0.6, by2 - rr * 0.30);
-            ctx.strokeStyle = 'rgba(238,232,214,.30)'; ctx.lineWidth = 1.6; ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(bx2 - rr * 0.55, by2 + rr * 0.34);
-            ctx.quadraticCurveTo(bx2, by2 + rr * 0.56, bx2 + rr * 0.55, by2 + rr * 0.34);
-            ctx.strokeStyle = 'rgba(34,28,18,.34)'; ctx.lineWidth = 2.0; ctx.stroke();
-          }
-          // and the cracks between them
-          ctx.strokeStyle = 'rgba(62,52,38,.20)'; ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          let px = sx - cell * 0.4, py = sy - cell * 0.2;
-          ctx.moveTo(px, py);
-          for (let k = 1; k <= 4; k++) {
-            px += cell * 0.14;
-            py += (hash(cx + k, cy, 9) - 0.5) * cell * 0.16;
-            ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-          for (let i = 0; i < 3; i++) {
-            const a1 = hash(cx + i * 7, cy * 3, 10), a2 = hash(cx * 2, cy + i * 5, 11);
-            const qx = sx + (a1 - 0.5) * cell * 0.95, qy = sy + (a2 - 0.5) * cell * 0.95;
-            const r = 1.4 + hash(i, cx, cy) * 2.2;
-            ctx.fillStyle = 'rgba(52,44,32,.34)';
-            ctx.beginPath(); ctx.arc(qx, qy, r, 0, 6.3); ctx.fill();
-            ctx.fillStyle = 'rgba(232,224,204,.16)';
-            ctx.beginPath(); ctx.arc(qx - r * 0.35, qy - r * 0.45, r * 0.55, 0, 6.3); ctx.fill();
           }
         } else {
           // dark ground: coarse gravel
@@ -1196,55 +1208,121 @@ export class Renderer {
   }
 
   // ---------------- minimap ----------------
+  // The terrain plate is baked once into an offscreen canvas at one pixel per
+  // tile and only refreshed now and then. Drawing 20k tiles straight into the
+  // HUD canvas every frame was both slow on a phone and the reason the map read
+  // as a washed-out smear: the browser resampled it every frame.
+  _minimapPlate() {
+    const game = this.game;
+    const w = game.w, h = game.h;
+    let c = this._mmPlate;
+    if (!c) { c = this._mmPlate = document.createElement('canvas'); }
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; this._mmAge = 999; }
+    if (this._mmAge !== undefined && this._mmAge < 24) { this._mmAge++; return c; }
+    this._mmAge = 0;
+    const g = c.getContext('2d');
+    const img = g.createImageData(w, h);
+    const d = img.data;
+    // the same four region colours the ground itself is painted with, so the map
+    // shows the world the player is standing in instead of an invented green
+    const BANDS = [[246, 231, 196], [203, 167, 113], [147, 127, 101], [86, 70, 52]];
+    const WET = [116, 92, 62];
+    const WATER = [44, 92, 110];
+    const bf = this.bioField();
+    const FALLBACK = {
+      [T.GRASS]: [203, 167, 113], [T.DIRT]: [147, 127, 101], [T.SAND]: [246, 231, 196],
+      [T.WATER]: WATER, [T.TREE]: [44, 68, 36], [T.ROCK]: [112, 104, 94], [T.BUSH]: [96, 106, 54]
+    };
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        let r, gg, b;
+        if (bf && !bf.land[i]) {
+          r = WATER[0]; gg = WATER[1]; b = WATER[2];
+        } else if (bf) {
+          const k = Math.max(0, Math.min(3, Math.floor(Math.min(1, Math.max(0, bf.F[i] / 3.6)) * 3)));
+          const c0 = BANDS[k];
+          const wet = Math.max(0, Math.min(1, (bf.G[i] - 0.45) / 0.4));
+          r = c0[0] + (WET[0] - c0[0]) * wet;
+          gg = c0[1] + (WET[1] - c0[1]) * wet;
+          b = c0[2] + (WET[2] - c0[2]) * wet;
+        } else {
+          const c0 = FALLBACK[game.terrain[i]] || BANDS[1];
+          r = c0[0]; gg = c0[1]; b = c0[2];
+        }
+        // features read as softer marks in the ground colour, not as bright pixels
+        const t = game.terrain[i];
+        if (bf && bf.land[i]) {
+          if (t === T.TREE) { r = r * 0.34 + 40; gg = gg * 0.34 + 62; b = b * 0.34 + 32; }
+          else if (t === T.BUSH) { r = r * 0.60 + 30; gg = gg * 0.60 + 40; b = b * 0.60 + 16; }
+          else if (t === T.ROCK) { r = r * 0.55 + 52; gg = gg * 0.55 + 48; b = b * 0.55 + 44; }
+        }
+        d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
   drawMinimap(mctx, size, time) {
     const game = this.game;
     const s = size / game.w;
     mctx.clearRect(0, 0, size, size);
-    for (let y = 0; y < game.h; y++) {
-      for (let x = 0; x < game.w; x++) {
-        const t = game.terrain[game.idx(x, y)];
-        let c = '#9d8a5e';
-        if (t === T.WATER) c = '#2f5a63';
-        else if (t === T.SAND) c = '#c9b98c';
-        else if (t === T.DIRT) c = '#8a7048';
-        else if (t === T.TREE) c = '#3c5a2e';
-        else if (t === T.ROCK) c = '#8a8172';
-        else if (t === T.BUSH) c = '#5c6b38';
-        mctx.fillStyle = c;
-        mctx.fillRect(x * s, y * s, Math.ceil(s), Math.ceil(s));
-      }
-    }
-    // buildings: a thin outline in the kingdom colour, never a filled block,
-    // so the terrain underneath still reads as a map
+    const plate = this._minimapPlate();
+    mctx.imageSmoothingEnabled = false;
+    mctx.drawImage(plate, 0, 0, game.w * s, game.h * s);
+    mctx.imageSmoothingEnabled = true;
+
+    // buildings: keeps get a filled, outlined marker with a pennant so the five
+    // kingdoms are unmistakable at 100px; everything else is a small tick
     for (const b of game.buildings) {
-      const col = (game.sides[b.side] || game.sides[0]).col;
+      const side = game.sides[b.side] || game.sides[0];
+      const col = side.col;
       if (b.type === 'keep') {
-        mctx.fillStyle = 'rgba(0,0,0,.45)';
-        mctx.fillRect(b.gx * s - 1, b.gy * s - 1, b.size * s + 2, b.size * s + 2);
+        const cx = (b.gx + b.size / 2) * s, cy = (b.gy + b.size / 2) * s;
+        const mine = b.side === this.game.mySide;
+        const r2 = Math.max(4.2, b.size * s * 0.58);
+        mctx.beginPath();
+        mctx.arc(cx, cy, r2 + 1.8, 0, Math.PI * 2);
+        mctx.fillStyle = 'rgba(24,15,8,.92)';
+        mctx.fill();
+        mctx.beginPath();
+        mctx.arc(cx, cy, r2, 0, Math.PI * 2);
         mctx.fillStyle = col;
-        mctx.fillRect(b.gx * s, b.gy * s, b.size * s, b.size * s);
-        mctx.strokeStyle = 'rgba(255,244,214,.9)'; mctx.lineWidth = 1.4;
-        mctx.strokeRect(b.gx * s - 1.5, b.gy * s - 1.5, b.size * s + 3, b.size * s + 3);
+        mctx.fill();
+        mctx.lineWidth = mine ? 1.8 : 1.2;
+        mctx.strokeStyle = mine ? 'rgba(255,214,92,1)' : 'rgba(255,250,238,.92)';
+        mctx.stroke();
+        // the player's own seat gets a pennant so it never gets lost
+        if (mine) {
+          mctx.fillStyle = 'rgba(255,250,238,.95)';
+          mctx.fillRect(cx - 0.7, cy - r2 - 5, 1.4, 5.4);
+          mctx.fillStyle = 'rgba(255,214,92,1)';
+          mctx.fillRect(cx + 0.7, cy - r2 - 5, 4.2, 3);
+        }
       } else {
-        mctx.strokeStyle = col; mctx.lineWidth = 1;
-        mctx.strokeRect(b.gx * s + .5, b.gy * s + .5, b.size * s - 1, b.size * s - 1);
+        mctx.fillStyle = col;
+        mctx.fillRect(b.gx * s, b.gy * s, Math.max(1.5, b.size * s - 0.5), Math.max(1.5, b.size * s - 0.5));
       }
     }
-    // only the player's own men, as small pale dots
-    mctx.fillStyle = 'rgba(255,255,240,.85)';
+    // the player's own men
+    mctx.fillStyle = 'rgba(255,255,244,.9)';
     for (const u of game.units) {
       if (u.side !== this.game.mySide || u.dead) continue;
-      mctx.fillRect(u.x * s - .8, u.y * s - .8, 1.6, 1.6);
+      mctx.fillRect(u.x * s - 0.8, u.y * s - 0.8, 1.6, 1.6);
     }
     // viewport
     const z = this.cam.zoom;
     const vw = this.w / z, vh = this.h / z;
     const tl = screenToIso(this.cam.x - vw / 2, this.cam.y - vh / 2);
     const br = screenToIso(this.cam.x + vw / 2, this.cam.y + vh / 2);
-    mctx.strokeStyle = 'rgba(255,240,200,.75)';
-    mctx.lineWidth = 1.5;
+    const rx = tl.x * s, ry = tl.y * s, rw = (br.x - tl.x) * s, rh = (br.y - tl.y) * s;
     mctx.beginPath();
-    mctx.rect(tl.x * s, tl.y * s, (br.x - tl.x) * s, (br.y - tl.y) * s);
+    mctx.rect(rx, ry, rw, rh);
+    mctx.strokeStyle = 'rgba(24,15,8,.55)';
+    mctx.lineWidth = 3;
+    mctx.stroke();
+    mctx.strokeStyle = 'rgba(255,246,214,.98)';
+    mctx.lineWidth = 1.5;
     mctx.stroke();
   }
 }

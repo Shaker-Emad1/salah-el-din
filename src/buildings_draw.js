@@ -279,7 +279,9 @@ export function drawBuilding(ctx, b, time, opt = {}) {
   const done = b.done !== false;
   const flash = b.hitFlash || 0;
 
-  if (!opt.icon) shadow(ctx, cx, cy, s, s);
+  // the castle carries its own painted shadows in the sprite set; the code
+  // ellipse under it read as a grey plate that did not match the building
+  if (!opt.icon && t !== 'keep') shadow(ctx, cx, cy, s, s);
 
   if (!done) {
     drawConstruction(ctx, b, time, cx, cy);
@@ -289,43 +291,61 @@ export function drawBuilding(ctx, b, time, opt = {}) {
 
   switch (t) {
     case 'keep': {
-      // a 5x5 Crusader keep: one tile of curtain wall all the way round, a 2x2
-      // gatehouse in the middle of the front-right wall, and the keep tower
+      // a 5x5 Crusader keep: one tile of curtain wall all the way round, a
+      // 2-tile gatehouse sitting in the front-right run, and the keep tower
       // standing at the back of the yard. No dirt apron: the sand runs right up
       // to the walls.
+      //
+      // Placement rule: every piece is anchored on its own base-bottom vertex
+      // (measured once, in sprite pixels) and that vertex is put on the grid
+      // corner the piece occupies. Nothing is centred on a tile, so the runs
+      // butt together and the gatehouse sits exactly on the wall line.
       const S = s;
       const P = (lx, ly) => [cx + (lx - ly) * HW, cy + (lx + ly - S) * HH];
-      const piece = (name, lx, ly, tiles, mirror, grow = 1) => {
+      const ANCHOR = { 'w1-wall-intact': [240, 262], '01-castle-gate': [204, 286], '10-keep': [220, 282] };
+      const put = (name, gx, gy, width, opt = {}) => {
         const a = Art.sprites && Art.sprites[name];
         if (!a) return false;
-        const p = P(lx, ly);
-        const w = tiles * TILE_W * grow;
-        const sc = w / a.w, dw = a.w * sc, dh = a.h * sc;
-        if (!mirror) { ctx.drawImage(a.img, p[0] - dw / 2, p[1] - dh, dw, dh); return true; }
+        const an = opt.anchor || ANCHOR[name] || [a.w / 2, a.h];
+        const sc = width / a.w;
+        const dw = a.w * sc, dh = a.h * sc * (opt.sy || 1);
+        const ax = opt.mirror ? a.w - an[0] : an[0];
+        const p = P(gx, gy);
         ctx.save();
-        ctx.translate(p[0], p[1]); ctx.scale(-1, 1);
-        ctx.drawImage(a.img, -dw / 2, -dh, dw, dh);
+        ctx.translate(p[0], p[1]);
+        if (opt.mirror) ctx.scale(-1, 1);
+        if (opt.cutLeft) { ctx.beginPath(); ctx.rect(-1, -2000, 4000, 4000); ctx.clip(); }
+        ctx.drawImage(a.img, -ax * sc, -an[1] * sc * (opt.sy || 1), dw, dh);
         ctx.restore();
         return true;
       };
 
-      const g0 = (S >> 1) - 1, g1 = S >> 1;   // the two gate tiles on the SE wall
+      const WALL_W = TILE_W * 0.87;   // the stone body is one tile of run (plus a hair), so merlons stay in phase
+      const g0 = (S >> 1) - 1, g1 = S >> 1;   // the two gate tiles on the SE run
 
-      // back walls: the NE run as drawn, the NW run mirrored, one tile a piece
-      for (let i = 0; i < S; i++) {
-        piece('w1-wall-intact', i + 0.5, 0, 1, false);
-        piece('w1-wall-intact', 0, i + 0.5, 1, true);
-      }
+      // one curtain-wall run along a grid line; a short pier at each end closes
+      // the corners instead of leaving a notch between two end faces
+      const run = (x0, y0, x1, y1, mirror, skip) => {
+        const len = Math.round(Math.hypot(x1 - x0, y1 - y0));
+        for (let k = 1; k <= len; k++) {
+          const t = k;
+          const u = t / len;
+          const gx = x0 + (x1 - x0) * u, gy = y0 + (y1 - y0) * u;
+          if (skip && skip(gx, gy)) continue;
+          put('w1-wall-intact', gx, gy, WALL_W, { mirror });
+        }
+      };
 
-      // the keep tower at the back of the yard
-      piece('10-keep', S >> 1, 1.5, 2.6, false, 1.0);
+      // back runs, then the tower, then the front runs
+      run(0, 1, S, 1, false);                 // NE
+      run(1, 0, 1, S, true);                  // NW
+      put('10-keep', 3.2, 3.2, TILE_W * 2.6); // the keep tower at the back of the yard
+      run(0, S, S, S, false);                 // SW
+      run(S, 0, S, S, true, (gx, gy) => gy > g0 + 0.5 && gy < g1 + 1.5);   // SE, broken by the gate
 
-      // front walls: the SW run, then the SE run broken by the gatehouse
-      for (let i = 0; i < S; i++) {
-        piece('w1-wall-intact', i + 0.5, S, 1, false);
-        if (i !== g0 && i !== g1) piece('w1-wall-intact', S, i + 0.5, 1, true);
-      }
-      piece('01-castle-gate', S, g0 + 1, 2, true, 0.9);
+      // the gatehouse: its own base vertex on the far corner of its 2 tiles, the
+      // baked wall stub that trails off it clipped away
+      put('01-castle-gate', S, g1 + 1, TILE_W * 1.75, { mirror: true, cutLeft: true });
 
       // braziers flanking the gate
       for (const [bx, by] of [[S - 1.3, g0 - 0.3], [S - 1.3, g1 + 1.3]]) {
