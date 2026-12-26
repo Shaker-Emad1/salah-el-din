@@ -6,21 +6,6 @@ import { fmt, clamp, isoToScreen } from './util.js';
 import { drawBuilding } from './buildings_draw.js';
 import { Art, buildingSpriteName } from './artsprites.js';
 
-const SVG_ECO = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <path d="M12 22V9" stroke="currentColor" stroke-width="1.6" fill="none"/>
-  <path d="M12 9c-4 0-6 2.4-6 5.2 3.6.6 6-1.6 6-5.2z" fill="currentColor"/>
-  <path d="M12 9c4 0 6 2.4 6 5.2-3.6.6-6-1.6-6-5.2z" fill="currentColor" opacity=".8"/>
-  <path d="M12 4c-2.6 0-4 1.7-4 3.6 2.4.4 4-1.1 4-3.6z" fill="currentColor" opacity=".9"/>
-  <path d="M12 4c2.6 0 4 1.7 4 3.6-2.4.4-4-1.1-4-3.6z" fill="currentColor" opacity=".7"/></svg>`;
-const SVG_MIL = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <path d="M4 3l4.5 1.6L19 15.1l-3.9 3.9L4.6 8.5 3 4z" fill="currentColor"/>
-  <path d="M20 3l-4.5 1.6L5 15.1l3.9 3.9L19.4 8.5 21 4z" fill="currentColor" opacity=".72"/>
-  <path d="M3 21l4-1.2-2.8-2.8z" fill="currentColor" opacity=".85"/>
-  <path d="M21 21l-4-1.2 2.8-2.8z" fill="currentColor" opacity=".85"/></svg>`;
-const SVG_DEF = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <path d="M12 2l8 3v6.5C20 17 16.4 20.6 12 22c-4.4-1.4-8-5-8-10.5V5z" fill="currentColor" opacity=".9"/>
-  <path d="M12 5.2l5 1.9v4.4c0 3.7-2.2 6.2-5 7.3-2.8-1.1-5-3.6-5-7.3V7.1z" fill="#2a1d10" opacity=".55"/>
-  <path d="M12 7v9" stroke="currentColor" stroke-width="1.5" opacity=".85"/></svg>`;
 // Vector stand-in icons for the buildings that have no sprite art yet. Drawn,
 // not emoji, so they stay crisp and sit in the gold-on-wood palette.
 const GOLD = '#e0b862', GOLD_D = '#a87c1e', STONE = '#c9c2b4', STONE_D = '#8d8478', WOOD = '#7a4f27';
@@ -202,9 +187,33 @@ const GLYPHS = {
   }
 };
 
-const SVG_HOME = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <path d="M12 3l9 7.4-1.6 2L12 6.2 4.6 12.4 3 10.4z" fill="currentColor"/>
-  <path d="M6 11.6V21h4.4v-5.2h3.2V21H18v-9.4z" fill="currentColor" opacity=".85"/></svg>`;
+// Four tabs, four silhouettes that never get confused at 22px: a domed house,
+// a wheat sheaf over a coin, crossed blades, and a crenellated wall. Filled
+// shapes only, one accent cut-out each, so they stay crisp on the wood panel.
+const SVG_HOME = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <path d="M12 2.6c-3.5 0-5.8 2.4-5.8 5.5V21.4h11.6V8.1c0-3.1-2.3-5.5-5.8-5.5z" fill="currentColor"/>
+  <path d="M12 21.4v-4.5a1.95 1.95 0 0 1 3.9 0v4.5z" fill="#2a1d10" opacity=".62"/>
+  <path d="M8.7 9.3h1.5v1.9H8.7zM13.8 9.3h1.5v1.9h-1.5z" fill="#2a1d10" opacity=".5"/>
+  <path d="M12 1.2l.7 1.4h-1.4z" fill="currentColor"/></svg>`;
+const SVG_ECO = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <circle cx="12" cy="14.6" r="6.6" fill="currentColor" opacity=".26"/>
+  <path d="M12 22.2V7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M12 8.4c-2.9 0-4.7 1.8-4.7 4 2.9.4 4.7-1.4 4.7-4z" fill="currentColor"/>
+  <path d="M12 8.4c2.9 0 4.7 1.8 4.7 4-2.9.4-4.7-1.4-4.7-4z" fill="currentColor"/>
+  <path d="M12 12.6c-2.9 0-4.7 1.8-4.7 4 2.9.4 4.7-1.4 4.7-4z" fill="currentColor"/>
+  <path d="M12 12.6c2.9 0 4.7 1.8 4.7 4-2.9.4-4.7-1.4-4.7-4z" fill="currentColor"/>
+  <path d="M12 3.2c-1.9 0-3.2 1.2-3.2 2.9 1.9.3 3.2-1 3.2-2.9z" fill="currentColor" opacity=".9"/>
+  <path d="M12 3.2c1.9 0 3.2 1.2 3.2 2.9-1.9.3-3.2-1-3.2-2.9z" fill="currentColor" opacity=".75"/></svg>`;
+const SVG_MIL = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <path d="M4.2 3.1l3.6.5 8.4 8.4-2.9 2.9L5 6.7z" fill="currentColor"/>
+  <path d="M19.8 3.1l-.5 3.6-8.4 8.4-2.9-2.9L16.4 4z" fill="currentColor" opacity=".72"/>
+  <path d="M6.3 17.1l2.8 2.8-2.4 1.1-1.5-1.5z" fill="currentColor" opacity=".92"/>
+  <path d="M17.7 17.1l-2.8 2.8 2.4 1.1 1.5-1.5z" fill="currentColor" opacity=".92"/>
+  <circle cx="12" cy="13.2" r="1.7" fill="#2a1d10" opacity=".45"/></svg>`;
+const SVG_DEF = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <path d="M2.6 6.4h3.5v2.7h2.6V6.4h3.4v2.7h2.6V6.4h3.4v2.7h2.7V21.6H2.6z" fill="currentColor"/>
+  <path d="M10.2 12.4h3.6v4.4h-3.6z" fill="#2a1d10" opacity=".62"/>
+  <path d="M5 12.4h2.6v2.3H5zM16.4 12.4h2.6v2.3h-2.6z" fill="#2a1d10" opacity=".45"/></svg>`;
 const TABS = [
   { id: 'home', label: 'سكن', icon: SVG_HOME },
   { id: 'eco', label: 'اقتصاد', icon: SVG_ECO },
