@@ -87,6 +87,39 @@ export class Renderer {
     this.w = w; this.h = h;
     this.baseZoom = clamp(Math.min(w / 700, h / 320), 0.55, 2.2);
     if (!this.userZoomed) this.cam.zoom = this.baseZoom;
+    if (this.bandBottom) this.bandBottom = h;
+  }
+
+  // frame my whole castle inside the playable band (between the two bars),
+  // so the keep tower is never cut by the resource bar and nothing spills off
+  // the sides. Called whenever the bars are measured or the window resizes.
+  fitCastle() {
+    const side = this.game.mySide === undefined ? 0 : this.game.mySide;
+    const bs = (this.game.buildings || []).filter(b => b.side === side);
+    if (!bs.length) return;
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const b of bs) {
+      const s = b.size || 1;
+      for (const [gx, gy] of [[b.gx, b.gy], [b.gx + s, b.gy], [b.gx, b.gy + s], [b.gx + s, b.gy + s]]) {
+        const p = isoToScreen(gx, gy);
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    }
+    minY -= 60;                                   // headroom for the keep tower above the far corner
+    const top = this.bandTop || 0;
+    const bot = this.bandBottom || this.h;
+    const availH = Math.max(140, bot - top);
+    const m = 14;
+    const z = Math.min((this.w - m * 2) / Math.max(1, maxX - minX),
+                       (availH - m * 2) / Math.max(1, maxY - minY));
+    this.cam.zoom = clamp(z, 0.35, 2.2);
+    this.cam.x = (minX + maxX) / 2;
+    this.cam.y = (minY + maxY) / 2;
+    this.shiftY = this.h / 2 - (top + bot) / 2;
+    this.clampCam();
   }
 
   centerOn(gx, gy) {

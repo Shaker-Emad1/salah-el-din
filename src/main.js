@@ -68,7 +68,7 @@ async function boot() {
       for (let i = 0; i < 60; i++) game.update(0.05);
     }
     const kp = game.buildings.find(b => b.side === 0 && b.type === 'keep');
-    renderer.centerOn(kp ? kp.gx + kp.size * 0.64 : 9, kp ? kp.gy + kp.size * 0.64 : 45);
+    renderer.fitCastle();
   }
   requestAnimationFrame(loop);
   // paint the HUD once straight away, so the start screen already shows the
@@ -307,7 +307,7 @@ function enterGame(firstToast) {
   document.body.classList.add('playing');
   running = true;
   const kp0 = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
-  renderer.centerOn(kp0 ? kp0.gx + kp0.size * 0.64 : 9, kp0 ? kp0.gy + kp0.size * 0.64 : 45);
+  renderer.fitCastle();
   if (firstToast) ui.toast('خمس ممالك على الخريطة. ابني، جهّز جيشك، واهدم حصونهم', 'good');
 }
 document.getElementById('btn-play').onclick = () => {
@@ -399,7 +399,7 @@ function startOnline(role) {
     document.body.classList.add('playing');
     running = true;
     const kp = game.buildings.find(b => b.side === game.mySide && b.type === 'keep');
-    renderer.centerOn(kp ? kp.gx + kp.size * 0.64 : 9, kp ? kp.gy + kp.size * 0.64 : 45);
+    renderer.fitCastle();
     ui.toast(role === 'host' ? 'متصل! بيتك تحت وصاحبك ملك الشمال' : 'متصل! انت ملك الشمال', 'good');
   };
   if (role === 'host') { net.host(); bigEl.textContent = net.code; }
